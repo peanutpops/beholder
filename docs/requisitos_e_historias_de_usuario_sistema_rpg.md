@@ -14,7 +14,7 @@
 ### Requisitos Não-Funcionais (RNF)
 
 * **RNF01 - Baixa Carga Cognitiva:** A interface de combate deve exigir o mínimo de cliques e comandos possíveis para não interromper o ritmo do jogo presencial ou na mesa online.
-* **RNF02 - Funcionamento Offline/Local:** Todos os dados devem ser salvos localmente (LocalForage / IndexedDB / LocalStorage) para permitir uso sem conexão com a internet.
+* **RNF02 - Tolerância a Falhas de Conexão:** Os dados são salvos no servidor. A interface deve abrir mesmo sem conexão (cache PWA) e, se a conexão cair durante o combate, o estado em andamento deve permanecer visível e as gravações que falharem devem poder ser reenviadas.
 * **RNF03 - Atalhos de Teclado:** Ações do combate (avançar turno, rolar iniciativa, causar dano) devem possuir suporte a atalhos de teclado configuráveis.
 
 ---
@@ -106,6 +106,6 @@ Sem a camada de multiusuário, o modelo se concentra na preparação x execuçã
 
 | Requisito Original | Problema de Testabilidade | Requisito Refinado (Testável) | Critério de Validação |
 | :--- | :--- | :--- | :--- |
-| "O sistema deve rodar totalmente no computador do mestre sem travar." | Termo "sem travar" é genérico e depende do hardware do cliente. | "O sistema deve carregar uma campanha com até 50 fichas e 20 encontros salvos em menos de $1,5\text{s}$ via IndexedDB." | Teste de carga no navegador com inserção de dados sintéticos via script. |
+| "O sistema deve rodar totalmente no computador do mestre sem travar." | Termo "sem travar" é genérico e depende do hardware do cliente. | "O sistema deve carregar uma campanha com até 50 fichas e 20 encontros salvos em menos de $1,5\text{s}$, com o backend ativo." | Teste de carga com seeds sintéticos no banco, medindo o tempo da requisição de carregamento da campanha. |
 | "Deve ser fácil rolar ataques de monstros." | Subjetivo e sem escopo de como o clique aciona o dado. | "Ao clicar no botão de uma ação do monstro (ex: Mordida '+4'), o sistema deve rolar $1d20+4$ e exibir o resultado do ataque e da fórmula de dano na mesma área." | Teste de interface confirmando se o evento de clique gera a string de log esperada. |
 | "O mestre deve conseguir buscar regras rápido." | "Rápido" não é mensurável. | "A busca global no compêndio de regras deve retornar resultados filtrados em menos de $150\text{ms}$ a cada caractere digitado." | Teste unitário medindo tempo de execução da função de busca/debounce. |

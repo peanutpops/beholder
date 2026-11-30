@@ -113,12 +113,12 @@ Todas as tabelas utilizam `uuid` como chave primária (gerado pelo servidor), `t
   * `type` (`varchar(10)`, NOT NULL — `CHECK (type IN ('monster', 'pc'))`)
   * `name` (`varchar(100)`, NOT NULL — ex.: `"Goblin 1"`)
   * `initiative` (`integer`, **NULL** — `null` enquanto não rolada/informada)
-  * `initiative_bonus` (`integer`, NOT NULL — `CHECK (initiative_bonus BETWEEN -10 AND 20)`)
-  * `ac` (`integer`, NOT NULL — `CHECK (ac BETWEEN 0 AND 50)`)
-  * `max_hp` (`integer`, NOT NULL — `CHECK (max_hp >= 1)`)
-  * `current_hp` (`integer`, NOT NULL — aceita valores $\le 0$)
+  * `initiative_bonus` (`integer`, **NULL** para PJs — `CHECK (initiative_bonus BETWEEN -10 AND 20)`)
+  * `ac` (`integer`, **NULL** para PJs — `CHECK (ac BETWEEN 0 AND 50)`)
+  * `max_hp` (`integer`, **NULL** para PJs — `CHECK (max_hp >= 1)`)
+  * `current_hp` (`integer`, **NULL** para PJs — aceita valores $\le 0$)
   * `temp_hp` (`integer`, NOT NULL, default `0` — `CHECK (temp_hp >= 0)`)
-  * `speed` (`varchar(50)`, NOT NULL — copiado no snapshot; ver ponto 3 da Seção 6)
+  * `speed` (`varchar(50)`, **NULL** para PJs — copiado do molde no snapshot)
   * `conditions` (`text[]`, NOT NULL, default `'{}'`)
   * `actions` (`jsonb`, NOT NULL, default `'[]'`)
   * `position` (`integer`, NOT NULL — `CHECK (position >= 0)`)
@@ -131,7 +131,8 @@ Todas as tabelas utilizam `uuid` como chave primária (gerado pelo servidor), `t
      * Permite validar pelo próprio `id` na transação de `PUT /encounters/:id` a regra do contrato de que instâncias `type = 'monster'` só nascem via `POST` (snapshot no servidor).
      * No `PUT /encounters/:id`, a sincronização consolidada do combate regrava o encontro e seus combatentes de forma atômica dentro de uma transação (`prisma.$transaction`).
   2. **Snapshot com `ON DELETE SET NULL` em `template_id` (ADR-003):** Se o mestre editar ou apagar o molde em `monsters` (`DELETE /monsters/:id`), o histórico e o combate em andamento permanecem intactos, apenas zerando `template_id` para `NULL`.
-  3. **Coluna `position`:** Tabelas SQL não garantem ordem física das linhas. Como `encounters.turn_index` aponta para uma posição na lista ordenada de iniciativa, `position` preserva exatamente a ordem exibida e sincronizada pelo rastreador.
+  3. **Coluna `position`:** Tabelas SQL não garantem ordem física das linhas. Como `encounters.turn_index` aponta para uma posição na lista ordenada de iniciativa, `position` preserva exatamente a ordem exibida e sincronizada pelo rastreador. O valor é derivado pelo servidor da ordem da lista `combatants` recebida no `PUT /encounters/:id` (o cliente não envia `position`).
+  4. **Estatísticas anuláveis apenas para PJs:** A HU04 exige somente nome e iniciativa manual para PJs (a ficha completa pertence à HU02, fora do escopo). Por isso `ac`, `max_hp`, `current_hp`, `initiative_bonus` e `speed` podem ser `NULL` quando `type = 'pc'`. Para monstros, o snapshot sempre preenche todos esses campos; a regra é garantida pelo `CHECK chk_combatants_monster_stats` (seção 5.2). Da mesma forma, `template_id` só pode ser preenchido quando `type = 'monster'`.
 
 ---
 
@@ -193,12 +194,12 @@ erDiagram
         varchar type "monster | pc"
         varchar name
         integer initiative "nullable"
-        integer initiative_bonus
-        integer ac
-        integer max_hp
-        integer current_hp
+        integer initiative_bonus "nullable (pc)"
+        integer ac "nullable (pc)"
+        integer max_hp "nullable (pc)"
+        integer current_hp "nullable (pc)"
         integer temp_hp
-        varchar speed
+        varchar speed "nullable (pc)"
         text_array conditions "text[]"
         jsonb actions
         integer position
@@ -292,12 +293,12 @@ model Combatant {
   type            String   @db.VarChar(10)
   name            String   @db.VarChar(100)
   initiative      Int?     @db.Integer
-  initiativeBonus Int      @map("initiative_bonus") @db.Integer
-  ac              Int      @db.Integer
-  maxHp           Int      @map("max_hp") @db.Integer
-  currentHp       Int      @map("current_hp") @db.Integer
+  initiativeBonus Int?     @map("initiative_bonus") @db.Integer
+  ac              Int?     @db.Integer
+  maxHp           Int?     @map("max_hp") @db.Integer
+  currentHp       Int?     @map("current_hp") @db.Integer
   tempHp          Int      @default(0) @map("temp_hp") @db.Integer
-  speed           String   @db.VarChar(50)
+  speed           String?  @db.VarChar(50)
   conditions      String[] @default([])
   actions         Json     @default("[]") @db.JsonB
   position        Int      @db.Integer
@@ -339,8 +340,19 @@ ALTER TABLE combatants
   ADD CONSTRAINT chk_combatants_max_hp CHECK (max_hp >= 1),
   ADD CONSTRAINT chk_combatants_temp_hp CHECK (temp_hp >= 0),
   ADD CONSTRAINT chk_combatants_initiative_bonus CHECK (initiative_bonus BETWEEN -10 AND 20),
-  ADD CONSTRAINT chk_combatants_position CHECK (position >= 0);
+  ADD CONSTRAINT chk_combatants_position CHECK (position >= 0),
+  -- Monstros sempre têm as estatísticas copiadas do molde; PJs podem deixá-las nulas (HU04)
+  ADD CONSTRAINT chk_combatants_monster_stats CHECK (
+    type = 'pc' OR (
+      ac IS NOT NULL AND max_hp IS NOT NULL AND current_hp IS NOT NULL
+      AND initiative_bonus IS NOT NULL AND speed IS NOT NULL
+    )
+  ),
+  -- Apenas monstros referenciam um molde do bestiário
+  ADD CONSTRAINT chk_combatants_template_only_monster CHECK (type = 'monster' OR template_id IS NULL);
 ```
+
+> **Atenção na implementação:** o índice único parcial não é representado no `schema.prisma`. Depois de rodar `prisma migrate dev` em migrations futuras, confira se o SQL gerado não inclui um `DROP INDEX uq_encounters_one_active_per_campaign`; se incluir, remova essa linha antes de aplicar. As `CHECK` constraints não são afetadas.
 
 ### 5.3. Dados Iniciais (Seeds — `prisma/seed.ts`)
 
@@ -356,10 +368,10 @@ Para demonstrar o sistema funcionando e validar o requisito de carga (< 1,5 s), 
 
 ---
 
-## 6. Pontos de Alinhamento Pendentes com o Grupo
+## 6. Decisões de Alinhamento com o Contrato da API
 
-Antes de congelar as *migrations* e o contrato OpenAPI, vale confirmar três decisões entre o modelo do banco e [contrato_da_api_rest.md](./contrato_da_api_rest.md):
+As três divergências identificadas entre o modelo do banco e o [contrato_da_api_rest.md](./contrato_da_api_rest.md) foram resolvidas assim:
 
-1. **Tabela `combatants` vs. `jsonb` em `encounters`:** Este documento adota a tabela própria `combatants` (recomendado por explicitar a relação no ER, facilitar a checagem do `id` no snapshot e manter a regravação em transação no `PUT /encounters/:id`). A alternativa seria embutir `combatants` como `jsonb` dentro de `encounters` (gravação mais simples, porém ER menos expressivo).
-2. **Campos do PJ em combate (`type = 'pc'`):** A HU04 exige apenas nome e iniciativa manual para PJs, mas o contrato atual obriga `maxHp >= 1`, `ac` e `initiativeBonus` para todo combatente no `PUT /encounters/:id`. Se o mestre não precisar informar CA/PV de PJs ao adicioná-los no rastreador, será necessário tornar `ac`, `max_hp`, `current_hp`, `temp_hp` e `initiative_bonus` anuláveis quando `type = 'pc'` (ajustando os `CHECK`s e o schema Zod do contrato).
-3. **Campo `speed` em `combatants`:** O snapshot atual copia `speed` do monstro para `combatants`, mas o payload de `PUT /encounters/:id` no contrato ainda não inclui `speed`. O grupo deve decidir entre incluir `speed` no contrato da API (para exibir o deslocamento durante o turno sem depender do molde) ou removê-lo da tabela `combatants`.
+1. **Combatentes em tabela própria (`combatants`):** adotada em vez de `jsonb` dentro de `encounters`, por explicitar a relação 1:N no ER, permitir checar pelo `id` que instâncias `type = 'monster'` só nascem pelo snapshot no servidor e regravar o combate em uma transação no `PUT /encounters/:id`.
+2. **PJs com estatísticas opcionais:** para `type = 'pc'`, `ac`, `max_hp`, `current_hp`, `initiative_bonus` e `speed` são anuláveis, pois a HU04 só exige nome e iniciativa manual. O contrato da API foi ajustado com a mesma regra (seção 6 do contrato).
+3. **`speed` incluído no contrato:** o campo copiado no snapshot passou a fazer parte do objeto combatente do contrato, permitindo exibir o deslocamento no turno sem consultar o molde.

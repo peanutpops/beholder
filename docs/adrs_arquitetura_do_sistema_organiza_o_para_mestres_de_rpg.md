@@ -31,7 +31,7 @@ Este documento estabelece as decisões arquiteturais (ADRs), o estilo arquitetur
 ### ADR-003: Padrão Snapshot (Cópia Profunda) para Instâncias de Encontro
 * **Status:** Aceito (sem alteração de decisão).
 * **Contexto:** Conforme as histórias HU03A e HU03B, editar um monstro na Biblioteca de Monstros (molde) não pode alterar encontros já finalizados ou em andamento. Além disso, cada instância em um combate ("Goblin 1", "Goblin 2") precisa controlar PV Atual, PV Temporário e Condições de forma independente.
-* **Decisão:** Implementar o padrão **Prototype / Deep Snapshot**. Ao instanciar um monstro em um encontro, o sistema clona os atributos base do molde para uma entidade `CombatantInstance` desacoplada, mantendo apenas um `templateId` opcional para referência histórica. No banco, a tabela de instâncias armazena sua própria cópia das estatísticas (e não apenas uma chave para o molde).
+* **Decisão:** Implementar o padrão **Prototype / Deep Snapshot**. Ao instanciar um monstro em um encontro, o sistema clona os atributos base do molde para uma entidade `CombatantInstance` desacoplada (tabela `combatants`), mantendo apenas um `templateId` opcional para referência histórica. No banco, a tabela de instâncias armazena sua própria cópia das estatísticas (e não apenas uma chave para o molde).
 * **Consequências:**
   * *Positivas:* Integridade histórica garantida e mutação de estado isolada durante a execução do combate.
   * *Negativas:* Ligeiro aumento no armazenamento devido à duplicação controlada dos dados do bloco de estatísticas.
@@ -193,7 +193,7 @@ O sistema isola a regra de negócio do RPG (dano, ordem de iniciativa, regras de
 
 ## 4. Mapeamento Arquitetural aos Requisitos Críticos
 
-* **Isolamento de Campanhas (HU01):** Todas as tabelas de dados de campanha (`session_notes`, `player_characters`, `monsters`, `encounters`, `combatant_instances`) possuem chave estrangeira `campaign_id` indexada. O backend filtra toda consulta pela campanha selecionada (ADR-007).
+* **Isolamento de Campanhas (HU01):** As tabelas `session_notes`, `monsters` e `encounters` possuem chave estrangeira `campaign_id` indexada, e `combatants` pertence a um encontro (`encounter_id`). Todas são removidas em cascata com a campanha. O backend filtra toda consulta pela campanha selecionada (ADR-007). Detalhes em [modelagem_banco_de_dados.md](./modelagem_banco_de_dados.md).
 * **Carregamento em menos de 1,5 s (Matriz de Validação):** Medido com o backend ativo (fora da hibernação do Render): a API retorna a campanha completa em uma única requisição agregada.
 * **Combate em Tela Única (RF04 / RNF01):** Layout em grid fixo de 3 colunas (Lista de PJs à esquerda, Rastreador de Iniciativa ao centro, Bloco de Estatísticas do turno atual + Rolador à direita), com o Compêndio SRD em um *Slide-over Drawer* que não desmonta o estado do combate (HU06).
 * **Conexão instável durante a sessão (RNF02):** A interface é carregada do cache do Service Worker. O combate em andamento permanece na store em memória; se uma gravação falhar, a interface mostra o erro e permite reenviar (ADR-002, ADR-004).

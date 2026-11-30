@@ -11,7 +11,7 @@ O Beholder é usado por um único ator, o mestre de RPG. Não há integração c
 ```mermaid
 flowchart LR
     mestre["Mestre de RPG<br/>[Pessoa]<br/><br/>Prepara campanhas e<br/>conduz combates nas sessões"]
-    beholder["Beholder<br/>[Sistema de software]<br/><br/>Organiza campanhas, notas, fichas de PJs,<br/>bestiário e encontros; conduz o combate<br/>com iniciativa, rolador de dados e compêndio"]
+    beholder["Beholder<br/>[Sistema de software]<br/><br/>Organiza campanhas, notas de sessão,<br/>bestiário e encontros; conduz o combate<br/>com iniciativa e turnos"]
 
     mestre -->|"Usa pelo navegador<br/>[HTTPS]"| beholder
 
@@ -31,10 +31,10 @@ Três contêineres, conforme ADR-001, ADR-002 e ADR-006.
 flowchart LR
     mestre["Mestre de RPG<br/>[Pessoa]"]
 
-    subgraph sistema["Beholder [Sistema de software]"]
-        spa["Frontend SPA/PWA<br/>[React + Vite + Zustand]<br/>Hospedado na Vercel<br/><br/>Telas, combate em memória,<br/>rolador e compêndio<br/>(PWA: interface em cache)"]
+    subgraph sistema["Sistema Beholder"]
+        spa["Frontend SPA/PWA<br/>[React + Vite + Zustand]<br/>Hospedado na Vercel<br/><br/>Telas e combate em memória<br/>(PWA: interface em cache)"]
         api["API REST<br/>[Node.js + Express + TypeScript]<br/>Hospedada no Render<br/><br/>Valida entradas, aplica<br/>as regras de negócio<br/>e expõe GET /health"]
-        db[("Banco de dados<br/>[PostgreSQL]<br/>Hospedado no Neon<br/><br/>Campanhas, notas, PJs,<br/>monstros e encontros")]
+        db[("Banco de dados<br/>[PostgreSQL]<br/>Hospedado no Neon<br/><br/>Campanhas, notas,<br/>monstros e encontros")]
     end
 
     mestre -->|"Usa<br/>[HTTPS]"| spa

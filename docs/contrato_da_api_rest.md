@@ -84,11 +84,36 @@ Para manter a API extremamente simples e atender ao **ADR-003 (Snapshot)** e **A
 
 **Regra de negócio:** cada campanha pode ter **no máximo um encontro ativo**. Enviar `isActive: true` para um encontro enquanto outro da mesma campanha já está ativo retorna **409** `ACTIVE_ENCOUNTER_CONFLICT`. Para trocar de combate, o cliente primeiro encerra o atual (`isActive: false`).
 
+**Objeto Combatente** (usado nas respostas do encontro e no `PUT /encounters/:id`):
+
+```json
+{
+  "id": "uuid",
+  "type": "monster",
+  "templateId": "uuid | null",
+  "name": "Goblin 1",
+  "initiative": 14,
+  "initiativeBonus": 2,
+  "ac": 15,
+  "maxHp": 7,
+  "currentHp": 7,
+  "tempHp": 0,
+  "speed": "9 m",
+  "conditions": ["Envenenado"],
+  "actions": [{ "name": "Cimitarra", "attackBonus": 4, "damageFormula": "1d6+2", "description": "" }]
+}
+```
+
+* **Ordem:** a ordem da lista `combatants` é a ordem de iniciativa exibida no rastreador. O servidor grava essa ordem (coluna `position`), e `turnIndex` aponta para uma posição dessa lista.
+* **`templateId`:** preenchido pelo servidor no snapshot (referência ao molde, ADR-003) e `null` para PJs ou quando o molde foi excluído. É somente leitura: no `PUT` o valor enviado é ignorado.
+* **PJs (`type: "pc"`):** a HU04 só exige `name` e `initiative`. `initiativeBonus`, `ac`, `maxHp`, `currentHp` e `speed` são opcionais (`null`) para PJs.
+* **Lista completa:** o `PUT` trata `combatants` como a lista completa do encontro. Um combatente existente que não aparece na lista é removido do encontro.
+
 | Método | Rota | Descrição | Payload (Request) | Resposta de sucesso | Erros |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/campaigns/:id/encounters` | Cria encontro pré-montado. O backend recebe os IDs/quantidades dos monstros, aplica o **Snapshot** e numera (`Goblin 1`, `Goblin 2`). | `{ "name", "monsters": [{ "monsterId", "quantity": 3 }] }` | **201 Created:** `{ "id", "name", "round": 1, "turnIndex": 0, "isActive": false, "combatants": [...] }` | **400** `VALIDATION_ERROR`, **404** `NOT_FOUND` (campanha, ou `monsterId` que não pertence à campanha) |
 | `POST` | `/encounters/:id/monsters` | Adiciona monstros a um encontro já existente. O backend aplica o **Snapshot** e continua a numeração (se já existem `Goblin 1` e `Goblin 2`, cria `Goblin 3`). | `{ "monsterId", "quantity": 2 }` | **201 Created:** objeto do encontro atualizado | **400** `VALIDATION_ERROR`, **404** `NOT_FOUND` (encontro, ou `monsterId` que não pertence à campanha do encontro) |
-| `PUT` | `/encounters/:id` | **Sincronização do Combate (ADR-004):** Salva o estado completo do encontro/combate (ordem de iniciativa, rodada, turno atual, PVs e condições das instâncias) em uma única chamada. | `{ "name", "round", "turnIndex", "isActive", "combatants": [{ "id", "name", "type", "initiative", "initiativeBonus", "ac", "maxHp", "currentHp", "tempHp", "conditions": ["Envenenado"], "actions": [...] }] }` | **200 OK:** objeto do encontro atualizado | **400** `VALIDATION_ERROR`, **404** `NOT_FOUND` (encontro), **409** `ACTIVE_ENCOUNTER_CONFLICT` |
+| `PUT` | `/encounters/:id` | **Sincronização do Combate (ADR-004):** Salva o estado completo do encontro/combate (ordem de iniciativa, rodada, turno atual, PVs e condições das instâncias) em uma única chamada. | `{ "name", "round", "turnIndex", "isActive", "combatants": [ Objeto Combatente, ... ] }` | **200 OK:** objeto do encontro atualizado | **400** `VALIDATION_ERROR`, **404** `NOT_FOUND` (encontro), **409** `ACTIVE_ENCOUNTER_CONFLICT` |
 | `DELETE` | `/encounters/:id` | Exclui encontro. | — | **204 No Content** | **400** `VALIDATION_ERROR` (id inválido), **404** `NOT_FOUND` (encontro) |
 
 ---
@@ -120,9 +145,12 @@ As regras abaixo são implementadas com Zod no backend (ADR-006). O frontend pod
 | Combatente | `id` | Obrigatório para `type: "monster"` e deve ser de uma instância já existente no encontro (monstros só são criados pelos `POST`). Opcional para `type: "pc"`: PJ sem `id` é criado pelo servidor. |
 | Combatente | `name` | Texto obrigatório, 1 a 100 caracteres. |
 | Combatente | `initiative` | Inteiro ou `null` (ainda não rolada/informada). |
-| Combatente | `initiativeBonus`, `ac` | Inteiros, mesmas faixas do monstro. |
-| Combatente | `maxHp` | Inteiro maior ou igual a 1. |
-| Combatente | `currentHp`, `tempHp` | Inteiros. `currentHp` pode ser negativo ou zero ($PV \le 0$ indica inconsciência); `tempHp` maior ou igual a 0. |
+| Combatente | `initiativeBonus`, `ac` | Inteiros, mesmas faixas do monstro. Obrigatórios para `type: "monster"`; opcionais (`null`) para `type: "pc"`. |
+| Combatente | `maxHp` | Inteiro maior ou igual a 1. Obrigatório para `monster`; opcional para `pc`. |
+| Combatente | `currentHp` | Inteiro (pode ser negativo ou zero: $PV \le 0$ indica inconsciência). Obrigatório para `monster`; opcional para `pc`. |
+| Combatente | `tempHp` | Inteiro maior ou igual a 0 (padrão `0`). |
+| Combatente | `speed` | Texto até 50 caracteres. Obrigatório para `monster`; opcional para `pc`. |
+| Combatente | `actions` | Mesmas regras das ações do monstro (padrão lista vazia). |
 | Combatente | `conditions` | Lista de textos (pode ser vazia). |
 
 ---

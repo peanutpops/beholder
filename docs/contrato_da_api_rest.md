@@ -1,9 +1,9 @@
 # Contrato da API REST (v1) - Sistema Beholder
 
-Com base nos requisitos, histórias de usuário e nas decisões arquiteturais (ADRs 001 a 007), o contrato da API foi desenhado seguindo o princípio **KISS (Keep It Simple, Stupid)**, removendo endpoints redundantes e aproveitando as seguintes definições arquiteturais:
+Com base nos requisitos, nas histórias de usuário do escopo do protótipo (**HU01, HU03A, HU03B e HU04** — ver seção 5 do documento de requisitos) e nas decisões arquiteturais (ADRs 001 a 007), o contrato da API foi desenhado seguindo o princípio **KISS (Keep It Simple, Stupid)**, removendo endpoints redundantes e aproveitando as seguintes definições arquiteturais:
 
 1. **Sem autenticação (ADR-007):** O sistema atende a um mestre único e opera sem fluxo de login ou tokens.
-2. **Processamento no cliente (ADR-005):** O frontend possui motor próprio de rolagem de dados e busca indexada em memória, eliminando rotas de cálculo ou pesquisa complexa no servidor.
+2. **Processamento no cliente (ADR-005):** O frontend possui motor próprio de rolagem de dados (usado para rolar a iniciativa dos PNJs), eliminando rotas de cálculo no servidor.
 3. **Carga agregada (ADR-002):** O carregamento de uma campanha ocorre em uma única requisição agregada para garantir performance abaixo de $1,5\text{s}$ (Matriz de Validação).
 4. **Sincronização consolidada (ADR-004):** O estado do combate vive na *store* reativa do cliente (Zustand), sincronizando o encontro/combate como um documento consolidado.
 
@@ -11,26 +11,37 @@ Com base nos requisitos, histórias de usuário e nas decisões arquiteturais (A
 
 ## Especificações Gerais
 
-* **Base URL:** `/api/v1`
-* **Formato de Dados:** `application/json` (UTF-8)
-* **Padrão de Erro (ADR-006):**
+* **Base URL:** `/api/v1` para todas as rotas de negócio. A rota de healthcheck fica **fora** do prefixo, em `GET /health`, para ser usada diretamente pelo Render e pela página de status do frontend.
+* **Formato de Dados:** `application/json` (UTF-8).
+* **Identificadores:** `id` em formato UUID, gerado pelo servidor.
+* **Padrão de Erro (ADR-006):** toda resposta de erro tem o mesmo formato. Em erros de validação, o campo `details` lista os campos inválidos.
   ```json
   {
     "error": {
-      "code": "RESOURCE_NOT_FOUND",
-      "message": "Descrição legível do erro."
+      "code": "VALIDATION_ERROR",
+      "message": "Dados inválidos.",
+      "details": [{ "field": "name", "message": "Campo obrigatório." }]
     }
   }
   ```
 
+### Catálogo de Erros
+
+| HTTP | `code` | Quando ocorre |
+| :--- | :--- | :--- |
+| `400` | `VALIDATION_ERROR` | Corpo da requisição ou parâmetro fora das regras de validação (ver seção 6). Também quando o `:id` da rota não é um UUID válido. |
+| `404` | `NOT_FOUND` | Campanha, nota, monstro ou encontro inexistente. A `message` indica qual recurso não foi encontrado. |
+| `409` | `ACTIVE_ENCOUNTER_CONFLICT` | Tentativa de ativar um encontro quando outro já está ativo na mesma campanha (ver seção 5). |
+| `500` | `INTERNAL_ERROR` | Erro inesperado no servidor. A `message` é genérica e os detalhes ficam apenas no log do servidor. Pode ocorrer em qualquer rota e não é repetido nas tabelas abaixo. |
+| `503` | `DATABASE_UNAVAILABLE` | O banco de dados (Neon) não respondeu. Usado pelo `GET /health`. |
+
 ---
 
-## 1. Infraestrutura e Compêndio
+## 1. Infraestrutura
 
-| Método | Rota | Descrição | Payload / Resposta |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/health` | Healthcheck exigido pelo Render/Neon (ADR-001 e ADR-006). | **200 OK:** `{ "status": "ok", "db": "connected" }` |
-| `GET` | `/srd` | Baixa o compêndio completo para indexação em memória no cliente (ADR-005 / HU06). | **200 OK:** `[{ "id", "category", "title", "content" }]` |
+| Método | Rota | Descrição | Resposta de sucesso | Erros |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/health` | Healthcheck exigido pelo Render/Neon (ADR-001 e ADR-006). Executa `SELECT 1` no banco. | **200 OK:** `{ "status": "ok", "db": "connected" }` | **503** `DATABASE_UNAVAILABLE`: `{ "status": "error", "db": "disconnected" }` |
 
 ---
 
@@ -38,59 +49,88 @@ Com base nos requisitos, histórias de usuário e nas decisões arquiteturais (A
 
 Para cumprir a meta de carregamento em $<1,5\text{s}$ e simplificar a sincronização (ADR-002), `GET /campaigns/:id` retorna **toda a árvore da campanha** de uma só vez.
 
-| Método | Rota | Descrição | Payload (Request) | Resposta (200 / 201 / 204) |
-| :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/campaigns` | Lista campanhas existentes (HU01). | — | `[{ "id", "name", "system", "updatedAt" }]` |
-| `POST` | `/campaigns` | Cria nova campanha (HU01). | `{ "name", "system" }` | `{ "id", "name", "system" }` |
-| `GET` | `/campaigns/:id` | **Carga completa** da campanha (Notas, PJs, Bestiário, Encontros e Combate Ativo). | — | `{ "id", "name", "system", "notes": [...], "pcs": [...], "monsters": [...], "encounters": [...] }` |
-| `DELETE` | `/campaigns/:id` | Remove uma campanha e seus dados em cascata. | — | **204 No Content** |
+| Método | Rota | Descrição | Payload (Request) | Resposta de sucesso | Erros |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/campaigns` | Lista campanhas existentes (HU01). | — | **200 OK:** `[{ "id", "name", "system", "updatedAt" }]` (lista vazia se não houver campanhas) | — |
+| `POST` | `/campaigns` | Cria nova campanha (HU01). | `{ "name", "system" }` | **201 Created:** `{ "id", "name", "system" }` | **400** `VALIDATION_ERROR` |
+| `GET` | `/campaigns/:id` | **Carga completa** da campanha (Notas, Bestiário, Encontros e Combate Ativo). | — | **200 OK:** `{ "id", "name", "system", "notes": [...], "monsters": [...], "encounters": [...] }` | **400** `VALIDATION_ERROR` (id inválido), **404** `NOT_FOUND` |
+| `DELETE` | `/campaigns/:id` | Remove uma campanha e seus dados em cascata. | — | **204 No Content** | **400** `VALIDATION_ERROR` (id inválido), **404** `NOT_FOUND` |
 
 ---
 
 ## 3. Notas de Sessão (HU01)
 
-| Método | Rota | Descrição | Payload (Request) | Resposta (200 / 201 / 204) |
-| :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/campaigns/:id/notes` | Cria nota de sessão (data gerada no servidor). | `{ "title", "content" }` | `{ "id", "title", "content", "createdAt" }` |
-| `PUT` | `/notes/:id` | Edita título ou texto da nota. | `{ "title", "content" }` | `{ "id", "title", "content", "createdAt" }` |
-| `DELETE` | `/notes/:id` | Exclui uma nota. | — | **204 No Content** |
+| Método | Rota | Descrição | Payload (Request) | Resposta de sucesso | Erros |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/campaigns/:id/notes` | Cria nota de sessão (data gerada no servidor). | `{ "title", "content" }` | **201 Created:** `{ "id", "title", "content", "createdAt" }` | **400** `VALIDATION_ERROR`, **404** `NOT_FOUND` (campanha) |
+| `PUT` | `/notes/:id` | Edita título ou texto da nota. | `{ "title", "content" }` | **200 OK:** `{ "id", "title", "content", "createdAt" }` | **400** `VALIDATION_ERROR`, **404** `NOT_FOUND` (nota) |
+| `DELETE` | `/notes/:id` | Exclui uma nota. | — | **204 No Content** | **400** `VALIDATION_ERROR` (id inválido), **404** `NOT_FOUND` (nota) |
 
 ---
 
-## 4. Fichas de PJs - Visão do Mestre (HU02)
+## 4. Bestiário / Moldes de Monstros (HU03A)
 
-| Método | Rota | Descrição | Payload (Request) | Resposta (200 / 201 / 204) |
-| :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/campaigns/:id/pcs` | Cadastra métricas defensivas/passivas do PJ. | `{ "name", "ac", "maxHp", "currentHp", "passivePerception" }` | `{ "id", ...campos }` |
-| `PATCH` | `/pcs/:id` | Atualização parcial (ex.: alteração rápida de `currentHp` em combate). | `{ "currentHp"?: number, "ac"?: number, ... }` | `{ "id", ...camposAtualizados }` |
-| `DELETE` | `/pcs/:id` | Remove PJ da campanha. | — | **204 No Content** |
-
----
-
-## 5. Bestiário / Moldes de Monstros (HU03A)
-
-| Método | Rota | Descrição | Payload (Request) | Resposta (200 / 201 / 204) |
-| :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/campaigns/:id/monsters` | Cria molde de monstro na biblioteca. | `{ "name", "ac", "maxHp", "speed", "actions": [{ "name", "attackBonus", "damageFormula", "description" }] }` | `{ "id", ...campos }` |
-| `PUT` | `/monsters/:id` | Atualiza molde (não afeta encontros já criados - ADR-003). | Mesmo do `POST` | `{ "id", ...campos }` |
-| `DELETE` | `/monsters/:id` | Remove molde do bestiário. | — | **204 No Content** |
+| Método | Rota | Descrição | Payload (Request) | Resposta de sucesso | Erros |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/campaigns/:id/monsters` | Cria molde de monstro na biblioteca. | `{ "name", "ac", "maxHp", "speed", "initiativeBonus", "actions": [{ "name", "attackBonus", "damageFormula", "description" }] }` | **201 Created:** `{ "id", ...campos }` | **400** `VALIDATION_ERROR`, **404** `NOT_FOUND` (campanha) |
+| `PUT` | `/monsters/:id` | Atualiza molde (não afeta encontros já criados - ADR-003). | Mesmo do `POST` | **200 OK:** `{ "id", ...campos }` | **400** `VALIDATION_ERROR`, **404** `NOT_FOUND` (monstro) |
+| `DELETE` | `/monsters/:id` | Remove molde do bestiário. As instâncias já criadas em encontros permanecem (ADR-003). | — | **204 No Content** | **400** `VALIDATION_ERROR` (id inválido), **404** `NOT_FOUND` (monstro) |
 
 ---
 
-## 6. Encontros e Combate Ativo (HU03B e HU04)
+## 5. Encontros e Combate Ativo (HU03B e HU04)
 
 Para manter a API extremamente simples e atender ao **ADR-003 (Snapshot)** e **ADR-004 (Estado em memória com sync agrupado)**, um Encontro funciona tanto como **preparação** quanto como **rastreador de combate ativo** (`isActive: true`).
 
-| Método | Rota | Descrição | Payload (Request) | Resposta (200 / 201 / 204) |
-| :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/campaigns/:id/encounters` | Cria encontro pré-montado. O backend recebe os IDs/quantidades dos monstros, aplica o **Snapshot** e numera (`Goblin 1`, `Goblin 2`). | `{ "name", "monsters": [{ "monsterId", "quantity": 3 }] }` | `{ "id", "name", "round": 1, "turnIndex": 0, "isActive": false, "combatants": [...] }` |
-| `PUT` | `/encounters/:id` | **Sincronização do Combate (ADR-004):** Salva o estado completo do encontro/combate (ordem de iniciativa, rodada, turno atual, PVs e condições das instâncias) em uma única chamada. | `{ "name", "round", "turnIndex", "isActive", "combatants": [{ "id", "name", "type", "initiative", "ac", "maxHp", "currentHp", "tempHp", "conditions": ["Envenenado"], "actions": [...] }] }` | Objeto do encontro atualizado |
-| `DELETE` | `/encounters/:id` | Exclui encontro. | — | **204 No Content** |
+**Regra de negócio:** cada campanha pode ter **no máximo um encontro ativo**. Enviar `isActive: true` para um encontro enquanto outro da mesma campanha já está ativo retorna **409** `ACTIVE_ENCOUNTER_CONFLICT`. Para trocar de combate, o cliente primeiro encerra o atual (`isActive: false`).
+
+| Método | Rota | Descrição | Payload (Request) | Resposta de sucesso | Erros |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/campaigns/:id/encounters` | Cria encontro pré-montado. O backend recebe os IDs/quantidades dos monstros, aplica o **Snapshot** e numera (`Goblin 1`, `Goblin 2`). | `{ "name", "monsters": [{ "monsterId", "quantity": 3 }] }` | **201 Created:** `{ "id", "name", "round": 1, "turnIndex": 0, "isActive": false, "combatants": [...] }` | **400** `VALIDATION_ERROR`, **404** `NOT_FOUND` (campanha, ou `monsterId` que não pertence à campanha) |
+| `POST` | `/encounters/:id/monsters` | Adiciona monstros a um encontro já existente. O backend aplica o **Snapshot** e continua a numeração (se já existem `Goblin 1` e `Goblin 2`, cria `Goblin 3`). | `{ "monsterId", "quantity": 2 }` | **201 Created:** objeto do encontro atualizado | **400** `VALIDATION_ERROR`, **404** `NOT_FOUND` (encontro, ou `monsterId` que não pertence à campanha do encontro) |
+| `PUT` | `/encounters/:id` | **Sincronização do Combate (ADR-004):** Salva o estado completo do encontro/combate (ordem de iniciativa, rodada, turno atual, PVs e condições das instâncias) em uma única chamada. | `{ "name", "round", "turnIndex", "isActive", "combatants": [{ "id", "name", "type", "initiative", "initiativeBonus", "ac", "maxHp", "currentHp", "tempHp", "conditions": ["Envenenado"], "actions": [...] }] }` | **200 OK:** objeto do encontro atualizado | **400** `VALIDATION_ERROR`, **404** `NOT_FOUND` (encontro), **409** `ACTIVE_ENCOUNTER_CONFLICT` |
+| `DELETE` | `/encounters/:id` | Exclui encontro. | — | **204 No Content** | **400** `VALIDATION_ERROR` (id inválido), **404** `NOT_FOUND` (encontro) |
+
+---
+
+## 6. Regras de Validação (geram `400 VALIDATION_ERROR`)
+
+As regras abaixo são implementadas com Zod no backend (ADR-006). O frontend pode repeti-las para dar retorno imediato, mas a validação do servidor é a que vale.
+
+| Recurso | Campo | Regra |
+| :--- | :--- | :--- |
+| Todos | `:id` da rota, `monsterId` | UUID válido. |
+| Campanha | `name` | Texto obrigatório, 1 a 100 caracteres. |
+| Campanha | `system` | Texto obrigatório, 1 a 50 caracteres (ex.: "D&D 5e"). |
+| Nota | `title` | Texto obrigatório, 1 a 150 caracteres. |
+| Nota | `content` | Texto obrigatório, até 10.000 caracteres. |
+| Monstro | `name` | Texto obrigatório, 1 a 100 caracteres. |
+| Monstro | `ac` | Inteiro obrigatório, de 0 a 50. |
+| Monstro | `maxHp` | Inteiro obrigatório, maior ou igual a 1. |
+| Monstro | `speed` | Texto obrigatório, até 50 caracteres (ex.: "9 m, voo 18 m"). |
+| Monstro | `initiativeBonus` | Inteiro obrigatório, de -10 a 20. |
+| Monstro | `actions` | Lista (pode ser vazia). Cada ação exige `name` (1 a 100 caracteres); `attackBonus` é inteiro opcional; `damageFormula` é opcional e, se enviada, segue o padrão `XdY+Z` (ex.: `1d6+2`); `description` é texto opcional. |
+| Encontro | `name` | Texto obrigatório, 1 a 100 caracteres. |
+| Encontro | `monsters` | Lista com pelo menos 1 item no `POST /campaigns/:id/encounters`. |
+| Encontro | `quantity` | Inteiro de 1 a 20. |
+| Encontro | `round` | Inteiro maior ou igual a 1. |
+| Encontro | `turnIndex` | Inteiro maior ou igual a 0 e menor que o número de combatentes. |
+| Encontro | `isActive` | Booleano. |
+| Combatente | `type` | `"monster"` ou `"pc"`. |
+| Combatente | `id` | Obrigatório para `type: "monster"` e deve ser de uma instância já existente no encontro (monstros só são criados pelos `POST`). Opcional para `type: "pc"`: PJ sem `id` é criado pelo servidor. |
+| Combatente | `name` | Texto obrigatório, 1 a 100 caracteres. |
+| Combatente | `initiative` | Inteiro ou `null` (ainda não rolada/informada). |
+| Combatente | `initiativeBonus`, `ac` | Inteiros, mesmas faixas do monstro. |
+| Combatente | `maxHp` | Inteiro maior ou igual a 1. |
+| Combatente | `currentHp`, `tempHp` | Inteiros. `currentHp` pode ser negativo ou zero ($PV \le 0$ indica inconsciência); `tempHp` maior ou igual a 0. |
+| Combatente | `conditions` | Lista de textos (pode ser vazia). |
 
 ---
 
 ## Resumo das Simplificações Arquiteturais
 
-* **Total de 16 endpoints** cobrindo 100% das Histórias de Usuário e ADRs.
+* **Total de 15 endpoints** cobrindo as 4 histórias do escopo (HU01, HU03A, HU03B e HU04).
+* **Snapshot sempre no servidor (ADR-003):** instâncias de monstros só são criadas por `POST /campaigns/:id/encounters` e `POST /encounters/:id/monsters`. O `PUT /encounters/:id` apenas atualiza o estado das instâncias existentes e os PJs adicionados manualmente ao combate (`type: "pc"`, com iniciativa informada pelo mestre — HU04).
 * **Zero endpoints de ação granular de combate** (como `/next-turn` ou `/apply-damage`): como o estado do combate é gerenciado pelo Zustand no cliente com *Undo/Redo* e atualização otimista (ADR-004), o cliente apenas envia o estado consolidado via `PUT /encounters/:id` (com *debounce* para dano/condições e envio imediato na troca de turno).
-* **Remoção de rotas de listagem redundantes:** Como `GET /campaigns/:id` carrega a campanha inteira de uma vez (ADR-002), não há necessidade de `GET /campaigns/:id/notes`, `GET /campaigns/:id/pcs` ou `GET /campaigns/:id/monsters`.
+* **Remoção de rotas de listagem redundantes:** Como `GET /campaigns/:id` carrega a campanha inteira de uma vez (ADR-002), não há necessidade de `GET /campaigns/:id/notes` ou `GET /campaigns/:id/monsters`.
+* **Erros padronizados:** cinco códigos de erro cobrem todas as rotas (ver Catálogo de Erros), o que simplifica o tratamento no frontend e os testes.

@@ -109,3 +109,20 @@ Sem a camada de multiusuário, o modelo se concentra na preparação x execuçã
 | "O sistema deve rodar totalmente no computador do mestre sem travar." | Termo "sem travar" é genérico e depende do hardware do cliente. | "O sistema deve carregar uma campanha com até 50 fichas e 20 encontros salvos em menos de $1,5\text{s}$, com o backend ativo." | Teste de carga com seeds sintéticos no banco, medindo o tempo da requisição de carregamento da campanha. |
 | "Deve ser fácil rolar ataques de monstros." | Subjetivo e sem escopo de como o clique aciona o dado. | "Ao clicar no botão de uma ação do monstro (ex: Mordida '+4'), o sistema deve rolar $1d20+4$ e exibir o resultado do ataque e da fórmula de dano na mesma área." | Teste de interface confirmando se o evento de clique gera a string de log esperada. |
 | "O mestre deve conseguir buscar regras rápido." | "Rápido" não é mensurável. | "A busca global no compêndio de regras deve retornar resultados filtrados em menos de $150\text{ms}$ a cada caractere digitado." | Teste unitário medindo tempo de execução da função de busca/debounce. |
+---
+
+## 5. Priorização e Escopo do Protótipo
+
+O protótipo implantado (Neon + Render + Vercel) cobre o fluxo completo **preparação → execução** do combate. As demais histórias permanecem no backlog.
+
+| Prioridade | História | Justificativa |
+| :--- | :--- | :--- |
+| **Must have** | HU01 — Gestão de Campanhas e Sessões | Raiz do isolamento de dados: todas as outras histórias pertencem a uma campanha. |
+| **Must have** | HU03A — Cadastro de Monstros no Bestiário | Fornece os moldes que serão instanciados nos encontros. |
+| **Must have** | HU03B — Montagem de Encontros Pré-Sessão | Cria as instâncias ("Goblin 1", "Goblin 2"...) e as envia ao rastreador. |
+| **Must have** | HU04 — Execução de Turnos no Combate | Valor central do sistema: iniciativa, ordem e passagem de turnos/rodadas. |
+| Should have | HU02 — Consulta Rápida de PJs | Complementa o combate, mas a HU04 já permite a inserção manual da iniciativa dos PJs. |
+| Could have | HU05 — Rolador de Dados por Clique | Utilitário de frontend; no escopo, o motor de dados é usado apenas para rolar a iniciativa dos PNJs (HU04). |
+| Could have | HU06 — Compêndio de Regras e Busca Rápida | Funcionalidade de consulta, independente do fluxo principal. |
+
+**Dependências do escopo:** HU01 → HU03A → HU03B → HU04.

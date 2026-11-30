@@ -1,365 +1,365 @@
 # Modelagem do Banco de Dados — Beholder
 
-Este documento descreve a modelagem de dados local do sistema **Beholder**, derivada diretamente da visão do produto ([README.md](../README.md)), dos requisitos e modelo conceitual ([requisitos_e_historias_de_usuario_sistema_rpg.md](./requisitos_e_historias_de_usuario_sistema_rpg.md)) e das decisões arquiteturais ([adrs_arquitetura_do_sistema_organiza_o_para_mestres_de_rpg.md](./adrs_arquitetura_do_sistema_organiza_o_para_mestres_de_rpg.md)).
+Este documento descreve a modelagem do banco de dados relacional do sistema **Beholder**, alinhada ao contrato da API REST ([contrato_da_api_rest.md](./contrato_da_api_rest.md)), aos requisitos do protótipo ([requisitos_e_historias_de_usuario_sistema_rpg.md](./requisitos_e_historias_de_usuario_sistema_rpg.md)), às decisões arquiteturais ([adrs_arquitetura_do_sistema_organiza_o_para_mestres_de_rpg.md](./adrs_arquitetura_do_sistema_organiza_o_para_mestres_de_rpg.md)) e aos diagramas C4 ([diagramas_c4.md](./diagramas_c4.md)).
 
-O objetivo central é alcançar a **modelagem mais simples possível** que atenda integralmente aos requisitos funcionais e não-funcionais, respeitando o paradigma de armazenamento adotado.
-
----
-
-## 1. Premissa Arquitetural: Banco de Documentos Local (IndexedDB + Dexie.js)
-
-* **Referências:** **ADR-001** (*Local-First / Offline-First Client-Side*) e **ADR-002** (*Persistência via IndexedDB com Dexie.js*).
-* **Decisão:** O sistema não utiliza servidor backend nem banco relacional (SQL), operando integralmente no navegador do mestre (SPA/PWA). Embora exista um diretório `backend/` vazio no repositório inicial, a ADR-001 elimina explicitamente a necessidade de banco remoto.
-* **Justificativa na modelagem:** O IndexedDB armazena objetos JSON em *object stores* indexadas, sem suporte nativo a `JOIN` ou integridade referencial por chaves estrangeiras SQL. Em vez de fragmentar entidades em múltiplas tabelas normalizadas, a abordagem mais simples, rápida e atômica é **modelar agregados coesos por tabela**, embutindo subestruturas exclusivas no próprio documento e indexando apenas os campos necessários para isolamento por campanha, filtragem e ordenação.
+O modelo cobre exclusivamente o escopo do protótipo (**HU01, HU03A, HU03B e HU04**) da forma mais simples possível, preservando integridade referencial e desempenho.
 
 ---
 
-## 2. Modelagem Passo a Passo e Justificativas
+## 1. Premissa Arquitetural, Persistência e LGPD
 
-### Passo 1 — `campaigns` (Raiz de Isolamento)
-
-* **Origem:** RF01, HU01 (*Gestão de Campanhas e Sessões*), Modelo Conceitual.
-* **Campos:**
-  * `id` (`string`, PK — UUID)
-  * `name` (`string` — nome da campanha)
-  * `system` (`string` — sistema base, ex.: `"D&D 5e"`)
-  * `createdAt` (`string` — ISO 8601)
-  * `updatedAt` (`string` — ISO 8601)
-* **Índices Dexie:** `id, updatedAt`
-* **Justificativa:** A HU01 exige apenas nome e sistema base para criar painéis isolados por grupo de jogo. Não há requisito de multiusuário, permissões ou configurações complexas no nível de campanha; manter a raiz enxuta reduz o custo de criação e listagem.
+* **Banco único no Neon/PostgreSQL (ADR-002):** O sistema utiliza **PostgreSQL** hospedado no **Neon** como única fonte de verdade dos dados. Não há persistência local de dados de domínio no navegador.
+* **Acesso exclusivo pela API via Prisma (ADR-001 e ADR-006):** A camada de persistência é acessada apenas pela API REST (Node.js + TypeScript + Express, hospedada no Render) por meio do **Prisma ORM**, na camada de *repositories*. Toda evolução de estrutura é versionada por **migrations** e os dados iniciais fictícios são populados por **seeds**.
+* **Conformidade com a LGPD (ADR-007):** O protótipo atende a um mestre único e não possui cadastro de usuários, login ou autenticação. **Nenhum dado pessoal é armazenado no banco** (não há nomes reais, e-mails, senhas ou identificadores pessoais) — apenas dados fictícios de campanhas, notas de sessão, monstros e encontros.
 
 ---
 
-### Passo 2 — `sessions` (Notas de Sessão)
+## 2. Escopo de Entidades (O que entra e o que fica fora)
 
-* **Origem:** RF01, HU01, README (*Bloco de Notas de Sessão*), Seção 4 das ADRs.
-* **Campos:**
-  * `id` (`string`, PK — UUID)
-  * `campaignId` (`string` — vínculo com a campanha)
-  * `title` (`string` — título da sessão)
-  * `content` (`string` — texto livre/Markdown com resumos, ganchos e preparação)
-  * `sessionDate` (`string` — data da sessão em ISO 8601)
-  * `createdAt` (`string`)
-  * `updatedAt` (`string`)
-* **Índices Dexie:** `id, [campaignId+id], [campaignId+sessionDate]`
+Para manter o schema enxuto e fiel ao contrato da API v1 e às 4 histórias priorizadas (**HU01, HU03A, HU03B, HU04**):
+
+* **Entram no banco:** `campaigns`, `session_notes`, `monsters`, `encounters` e `combatants`.
+* **Ficam fora do escopo do banco:**
+  * **`pcs` (e `pc_id`):** Pertencia à HU02 (fora do protótipo). PJs entram no combate diretamente como combatentes com `type = 'pc'` (HU04).
+  * **`roll_logs`:** Pertencia à HU05; não há rota de histórico de rolagens no contrato da API (rolagens ocorrem no cliente pela ADR-005).
+  * **Compêndio SRD:** Pertencia à HU06 (fora do protótipo).
+  * **`settings`:** Atalhos configuráveis (RNF03) estão fora das 4 HUs do escopo; o atalho `Espaço` para avançar turno é fixo no cliente.
+
+---
+
+## 3. Modelagem Passo a Passo e Justificativas
+
+Todas as tabelas utilizam `uuid` como chave primária (gerado pelo servidor), `timestamptz` para datas/horários, `integer` para números inteiros e nomes de coluna em `snake_case` (mapeados para *camelCase* no código via `@map` no Prisma).
+
+### Passo 1 — `campaigns` (Agregado Raiz e Isolamento)
+
+* **Origem:** RF01, HU01, Seção 2 do Contrato da API.
+* **Colunas:**
+  * `id` (`uuid`, PK)
+  * `name` (`varchar(100)`, NOT NULL)
+  * `system` (`varchar(50)`, NOT NULL — ex.: `"D&D 5e"`)
+  * `created_at` (`timestamptz`, NOT NULL, default `now()`)
+  * `updated_at` (`timestamptz`, NOT NULL)
+* **Justificativa:** Representa a raiz de isolamento dos dados entre mesas (HU01 e ADR-007). Como `DELETE /campaigns/:id` remove a campanha e tudo que pertence a ela, todas as tabelas filhas diretas apontam para `campaigns(id)` com `ON DELETE CASCADE`.
+
+---
+
+### Passo 2 — `session_notes` (Notas de Sessão)
+
+* **Origem:** RF01, HU01, Seção 3 do Contrato da API (`/campaigns/:id/notes` e `/notes/:id`).
+* **Colunas:**
+  * `id` (`uuid`, PK)
+  * `campaign_id` (`uuid`, FK -> `campaigns(id)` `ON DELETE CASCADE`, NOT NULL)
+  * `title` (`varchar(150)`, NOT NULL)
+  * `content` (`text`, NOT NULL — limite de até 10.000 caracteres validado no Zod)
+  * `created_at` (`timestamptz`, NOT NULL, default `now()`)
+  * `updated_at` (`timestamptz`, NOT NULL)
+* **Índices:** `idx_session_notes_campaign_id` em `(campaign_id)`.
 * **Justificativas:**
-  1. **Unificação textual:** O README e a RF01 mencionam notas de sessão, resumos, ganchos de trama e quadros de preparação. Reunir tudo em `content` evita criar tabelas auxiliares desnecessárias (como `plot_hooks` ou `prep_notes`).
-  2. **Índices compostos:** `[campaignId+id]` garante o isolamento estrito definido na Seção 4 das ADRs; `[campaignId+sessionDate]` permite listar as sessões da campanha em ordem cronológica diretamente pelo índice.
+  1. **Alinhamento ao contrato:** Renomeada de `sessions` para `session_notes` e sem coluna `session_date` — a HU01 pede *"salva com a data atual"* e o contrato retorna `createdAt`, já atendido por `created_at`.
+  2. **Índice explícito na FK:** O PostgreSQL não cria índice automático para chaves estrangeiras; o índice em `campaign_id` acelera a carga agregada `GET /campaigns/:id` e a exclusão em cascata.
 
 ---
 
-### Passo 3 — `pcs` (Fichas Rápidas de Jogadores)
+### Passo 3 — `monsters` (Biblioteca de Monstros / Moldes)
 
-* **Origem:** RF02, HU02 (*Consulta Rápida de PJs*), README (*Fichas de Jogadores*), Seção 4 das ADRs.
-* **Campos:**
-  * `id` (`string`, PK — UUID)
-  * `campaignId` (`string`)
-  * `name` (`string` — Nome do PJ)
-  * `ac` (`number` — Classe de Armadura / CA)
-  * `maxHp` (`number` — PV Máximo)
-  * `currentHp` (`number` — PV Atual)
-  * `passivePerception` (`number` — Percepção Passiva)
-  * `updatedAt` (`string`)
-* **Índices Dexie:** `id, [campaignId+id]`
+* **Origem:** RF03, HU03A, Seção 4 do Contrato da API, ADR-003.
+* **Colunas:**
+  * `id` (`uuid`, PK)
+  * `campaign_id` (`uuid`, FK -> `campaigns(id)` `ON DELETE CASCADE`, NOT NULL)
+  * `name` (`varchar(100)`, NOT NULL)
+  * `ac` (`integer`, NOT NULL — `CHECK (ac BETWEEN 0 AND 50)`)
+  * `max_hp` (`integer`, NOT NULL — `CHECK (max_hp >= 1)`)
+  * `speed` (`varchar(50)`, NOT NULL — ex.: `"9 m, voo 18 m"`)
+  * `initiative_bonus` (`integer`, NOT NULL — `CHECK (initiative_bonus BETWEEN -10 AND 20)`)
+  * `actions` (`jsonb`, NOT NULL, default `'[]'` — lista de ações **sem `id`**: `{ name, attackBonus?, damageFormula?, description? }`)
+  * `created_at` (`timestamptz`, NOT NULL, default `now()`)
+  * `updated_at` (`timestamptz`, NOT NULL)
+* **Índices:** `idx_monsters_campaign_id` em `(campaign_id)`.
 * **Justificativas:**
-  1. **Escopo mínimo intencional:** A HU02 explicita *"Foco exclusivo nas métricas passivas que o mestre consulta com frequência (CA, PV, Percepção Passiva)"* e alerta visual quando $PV \le 0$. Evita modelar os 6 atributos completos, perícias, inventário ou magias de ficha completa.
-  2. **Nomenclatura e índice:** Adota o nome `pcs` e o índice `[campaignId+id]` definidos na Seção 4 das ADRs.
+  1. **Ações em `jsonb` sem `id`:** Conforme o contrato da API, as ações não possuem identificador próprio nem ciclo de vida independente; são sempre lidas junto ao monstro e copiadas em bloco no momento do snapshot (ADR-003). Mantê-las em `jsonb` evita uma tabela `monster_actions` e `JOIN`s desnecessários.
+  2. **Integridade no banco:** As restrições `CHECK` refletem exatamente as faixas validadas na camada Zod (seção 6 do contrato).
 
 ---
 
-### Passo 4 — `monsters` (Biblioteca de Monstros / Moldes)
+### Passo 4 — `encounters` (Encontros e Estado do Rastreador)
 
-* **Origem:** RF03, HU03A (*Cadastro de Monstros no Bestiário*), HU05 (*Rolador de Dados por Clique*), Modelo Conceitual, ADR-003.
-* **Campos:**
-  * `id` (`string`, PK — UUID)
-  * `campaignId` (`string`)
-  * `name` (`string` — Nome da ameaça)
-  * `ac` (`number` — CA)
-  * `maxHp` (`number` — PV base)
-  * `speed` (`string` — Deslocamento, ex.: `"9m / 30ft"`)
-  * `initiativeBonus` (`number` — modificador usado ao rolar iniciativa de PNJs na HU04)
-  * `actions` (`MonsterAction[]` — array embutido)
-    * Cada ação: `{ id: string, name: string, attackBonus?: number, damageFormula?: string, description?: string }`
-  * `updatedAt` (`string`)
-* **Índices Dexie:** `id, [campaignId+id], [campaignId+name]`
+* **Origem:** RF03, RF04, HU03B, HU04, Seção 5 do Contrato da API, ADR-004.
+* **Colunas:**
+  * `id` (`uuid`, PK)
+  * `campaign_id` (`uuid`, FK -> `campaigns(id)` `ON DELETE CASCADE`, NOT NULL)
+  * `name` (`varchar(100)`, NOT NULL)
+  * `round` (`integer`, NOT NULL, default `1` — `CHECK (round >= 1)`)
+  * `turn_index` (`integer`, NOT NULL, default `0` — `CHECK (turn_index >= 0)`)
+  * `is_active` (`boolean`, NOT NULL, default `false`)
+  * `created_at` (`timestamptz`, NOT NULL, default `now()`)
+  * `updated_at` (`timestamptz`, NOT NULL)
+* **Índices:**
+  * `idx_encounters_campaign_id` em `(campaign_id)`.
+  * **Índice único parcial:** `CREATE UNIQUE INDEX uq_encounters_one_active_per_campaign ON encounters (campaign_id) WHERE is_active = true;`
 * **Justificativas:**
-  1. **Embutimento de `actions`:** Em um banco documental, criar uma tabela separada `monster_actions` exigiria múltiplas consultas para montar um único bloco de estatísticas e complicaria a clonagem exigida pela ADR-003. Como as ações pertencem exclusivamente ao monstro e sempre são lidas/clonadas em conjunto, embutir o array é a escolha mais simples e segura.
-  2. **Estrutura de ação voltada ao Rolador (HU05):** Campos explícitos `attackBonus` e `damageFormula` (ex.: `+4` e `1d6+2`) permitem que o botão da ação acione o `DiceParser` (ADR-005) diretamente sem depender de parsing frágil sobre texto livre.
-  3. **Escopo por `campaignId`:** Reflete o Modelo Conceitual (`[Campanha] 1 ──── * [Biblioteca de Monstros/Ameaças]`) e preserva o isolamento entre campanhas da HU01.
+  1. **Alinhamento ao contrato:** Substitui `status` e `activeTurnIndex` por `is_active` (`boolean`) e `turn_index` (`integer`), idênticos ao payload de `PUT /encounters/:id`.
+  2. **Garantia de regra crítica no banco (`409 ACTIVE_ENCOUNTER_CONFLICT`):** O índice único parcial impede, em nível de banco de dados (mesmo sob requisições concorrentes), que dois encontros fiquem com `is_active = true` na mesma campanha.
 
 ---
 
-### Passo 5 — `encounters` (Encontros, Snapshots de Combate e Rastreador de Turnos)
+### Passo 5 — `combatants` (Instâncias de Combate e Snapshot)
 
-* **Origem:** RF03, RF04, HU03B, HU04, Modelo Conceitual, ADR-003 (*Padrão Snapshot*), ADR-004 (*Estado em Memória + Persistência*).
-* **Campos:**
-  * `id` (`string`, PK — UUID)
-  * `campaignId` (`string`)
-  * `name` (`string` — ex.: `"Emboscada de 4 Goblins"`)
-  * `status` (`'draft' | 'active' | 'finished'`)
-  * `round` (`number` — contador de rodadas, inicia em `1`)
-  * `activeTurnIndex` (`number` — índice do combatente atual em `combatants`)
-  * `combatants` (`CombatantInstance[]` — array ordenado pela iniciativa)
-  * `updatedAt` (`string`)
-* **Estrutura embutida de `CombatantInstance`:**
-  * **Campos comuns:** `id` (UUID da instância no combate), `type` (`'monster' | 'pc'`), `name` (ex.: `"Goblin 1"`), `initiative` (`number | null`), `conditions` (`string[]`).
-  * **Quando `type === 'monster'` (Deep Snapshot — ADR-003):** `templateId?` (`string`, referência histórica opcional ao molde em `monsters`), `ac`, `maxHp`, `currentHp`, `tempHp`, `speed`, `initiativeBonus`, `actions` (`MonsterAction[]`).
-  * **Quando `type === 'pc'`:** `pcId` (`string`, referência ao registro em `pcs`).
-* **Índices Dexie:** `id, [campaignId+id], [campaignId+status]`
+* **Origem:** HU03B, HU04, Seção 5 e 6 do Contrato da API, ADR-003, ADR-004.
+* **Colunas:**
+  * `id` (`uuid`, PK)
+  * `encounter_id` (`uuid`, FK -> `encounters(id)` `ON DELETE CASCADE`, NOT NULL)
+  * `template_id` (`uuid`, FK -> `monsters(id)` `ON DELETE SET NULL`, **NULL**)
+  * `type` (`varchar(10)`, NOT NULL — `CHECK (type IN ('monster', 'pc'))`)
+  * `name` (`varchar(100)`, NOT NULL — ex.: `"Goblin 1"`)
+  * `initiative` (`integer`, **NULL** — `null` enquanto não rolada/informada)
+  * `initiative_bonus` (`integer`, NOT NULL — `CHECK (initiative_bonus BETWEEN -10 AND 20)`)
+  * `ac` (`integer`, NOT NULL — `CHECK (ac BETWEEN 0 AND 50)`)
+  * `max_hp` (`integer`, NOT NULL — `CHECK (max_hp >= 1)`)
+  * `current_hp` (`integer`, NOT NULL — aceita valores $\le 0$)
+  * `temp_hp` (`integer`, NOT NULL, default `0` — `CHECK (temp_hp >= 0)`)
+  * `speed` (`varchar(50)`, NOT NULL — copiado no snapshot; ver ponto 3 da Seção 6)
+  * `conditions` (`text[]`, NOT NULL, default `'{}'`)
+  * `actions` (`jsonb`, NOT NULL, default `'[]'`)
+  * `position` (`integer`, NOT NULL — `CHECK (position >= 0)`)
+* **Índices:**
+  * `idx_combatants_encounter_id_position` em `(encounter_id, position)` (otimiza a busca ordenada dos combatentes do encontro).
+  * `idx_combatants_template_id` em `(template_id)`.
 * **Justificativas:**
-  1. **Aplicação direta da ADR-003 (Prototype / Deep Snapshot):** Ao instanciar monstros em um encontro, seus atributos base são copiados integralmente para `combatants`. Assim, editar ou excluir um monstro em `monsters` nunca altera encontros em andamento ou já finalizados (HU03A), e múltiplas cópias (`"Goblin 1"`, `"Goblin 2"`) gerenciam `currentHp`, `tempHp` e `conditions` de forma independente.
-  2. **Unificação de Encontro + Instâncias + Rastreador em 1 tabela:** No modelo conceitual aparecem `[Encontro]`, `[Instância no Encontro]` e `[Rastreador de Turno Ativo]`. No IndexedDB, separá-los em 3 tabelas exigiria sincronizar 3 escritas diferentes a cada avanço de turno ou aplicação de dano em lote (RF04). Mantendo tudo em um único documento `encounters`:
-     * A *store* em memória no Zustand (ADR-004) faz *flush* atômico do combate inteiro com **1 única chamada `put()`**.
-     * Elimina dessincronização entre `activeTurnIndex` e a lista `combatants`.
-     * Alinha-se à Seção 4 das ADRs, que enumera exatamente `sessions`, `pcs` e `encounters`.
-  3. **Referência `pcId` para PJs:** Evita duplicar `currentHp` e `ac` do jogador entre `pcs` e `encounters`. A ficha defensiva do PJ continua sendo a fonte única de verdade na coluna esquerda da UI, enquanto `initiative` e `conditions` do combate ficam na instância dentro do encontro.
+  1. **Tabela própria em vez de `jsonb` em `encounters`:**
+     * Explicita a relação 1:N real no diagrama ER (chaves, tipos e índices).
+     * Permite validar pelo próprio `id` na transação de `PUT /encounters/:id` a regra do contrato de que instâncias `type = 'monster'` só nascem via `POST` (snapshot no servidor).
+     * No `PUT /encounters/:id`, a sincronização consolidada do combate regrava o encontro e seus combatentes de forma atômica dentro de uma transação (`prisma.$transaction`).
+  2. **Snapshot com `ON DELETE SET NULL` em `template_id` (ADR-003):** Se o mestre editar ou apagar o molde em `monsters` (`DELETE /monsters/:id`), o histórico e o combate em andamento permanecem intactos, apenas zerando `template_id` para `NULL`.
+  3. **Coluna `position`:** Tabelas SQL não garantem ordem física das linhas. Como `encounters.turn_index` aponta para uma posição na lista ordenada de iniciativa, `position` preserva exatamente a ordem exibida e sincronizada pelo rastreador.
 
 ---
 
-### Passo 6 — Decisões sobre Dados Auxiliares (Simplicidade Máxima)
-
-1. **`rollLogs` (Histórico de Rolagens — RF05, HU05, ADR-002, ADR-004):**
-   * *Decisão:* Incluir uma tabela simples `rollLogs` (`id`, `campaignId`, `encounterId?`, `sourceLabel`, `formula`, `rolls`, `total`, `createdAt`) com índice `[campaignId+createdAt]`.
-   * *Justificativa:* Embora a ADR-004 cite o histórico na *store* da sessão, a ADR-002 lista explicitamente *"logs de rolagem"* como justificativa de volume para o IndexedDB. Uma tabela *append-only* enxuta permite manter histórico entre recarregamentos e filtrá-lo por campanha sem complicar `encounters`.
-2. **Compêndio SRD (RF06, HU06, ADR-005):**
-   * *Decisão:* **Não criar tabela no IndexedDB** inicialmente; manter como **arquivo JSON estático** empacotado com o app (em cache offline pelo Service Worker / Workbox) e indexado sob demanda em memória pelo **MiniSearch** (ADR-005).
-   * *Justificativa:* Dados de referência estáticos não sofrem escrita do usuário e o cache PWA já garante acesso 100% offline. Isso elimina necessidade de *seed* inicial e *migrations* de conteúdo no IndexedDB. Caso no futuro se habilite criação de regras livres pelo mestre, basta adicionar uma tabela simples `compendium` (`id, category, title, content`).
-3. **`settings` (Atalhos de Teclado Configuráveis — RNF03):**
-   * *Decisão:* Tabela minimalista chave-valor `settings` (`key`, `value`), opcionalmente substituível por `localStorage`.
-   * *Justificativa:* Armazenar preferências de atalhos em um único registro no Dexie mantém 100% da persistência unificada e permite incluí-las facilmente na exportação/importação JSON (ADR-001).
-
----
-
-## 3. Diagrama Consolidado do Banco de Dados
+## 4. Diagrama Entidade-Relacionamento (ER)
 
 ```mermaid
 erDiagram
-    CAMPAIGNS ||--o{ SESSIONS : "isola (campaignId)"
-    CAMPAIGNS ||--o{ PCS : "isola (campaignId)"
-    CAMPAIGNS ||--o{ MONSTERS : "isola (campaignId)"
-    CAMPAIGNS ||--o{ ENCOUNTERS : "isola (campaignId)"
-    CAMPAIGNS ||--o{ ROLL_LOGS : "registra (campaignId)"
+    campaigns ||--o{ session_notes : "possui (ON DELETE CASCADE)"
+    campaigns ||--o{ monsters : "possui (ON DELETE CASCADE)"
+    campaigns ||--o{ encounters : "possui (ON DELETE CASCADE)"
+    encounters ||--o{ combatants : "contem (ON DELETE CASCADE)"
+    monsters ||--o{ combatants : "origina snapshot (ON DELETE SET NULL)"
 
-    MONSTERS ||..o{ ENCOUNTERS : "clonado em CombatantInstance (templateId?)"
-    PCS ||..o{ ENCOUNTERS : "referenciado em CombatantInstance (pcId)"
-
-    CAMPAIGNS {
-        string id PK
-        string name
-        string system
-        string createdAt
-        string updatedAt
+    campaigns {
+        uuid id PK
+        varchar name
+        varchar system
+        timestamptz created_at
+        timestamptz updated_at
     }
 
-    SESSIONS {
-        string id PK
-        string campaignId FK
-        string title
-        string content
-        string sessionDate
-        string createdAt
-        string updatedAt
+    session_notes {
+        uuid id PK
+        uuid campaign_id FK
+        varchar title
+        text content
+        timestamptz created_at
+        timestamptz updated_at
     }
 
-    PCS {
-        string id PK
-        string campaignId FK
-        string name
-        number ac
-        number maxHp
-        number currentHp
-        number passivePerception
-        string updatedAt
+    monsters {
+        uuid id PK
+        uuid campaign_id FK
+        varchar name
+        integer ac
+        integer max_hp
+        varchar speed
+        integer initiative_bonus
+        jsonb actions
+        timestamptz created_at
+        timestamptz updated_at
     }
 
-    MONSTERS {
-        string id PK
-        string campaignId FK
-        string name
-        number ac
-        number maxHp
-        string speed
-        number initiativeBonus
-        json actions "MonsterAction[]"
-        string updatedAt
+    encounters {
+        uuid id PK
+        uuid campaign_id FK
+        varchar name
+        integer round
+        integer turn_index
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
     }
 
-    ENCOUNTERS {
-        string id PK
-        string campaignId FK
-        string name
-        string status "draft | active | finished"
-        number round
-        number activeTurnIndex
-        json combatants "CombatantInstance[]"
-        string updatedAt
-    }
-
-    ROLL_LOGS {
-        string id PK
-        string campaignId FK
-        string encounterId "opcional"
-        string sourceLabel
-        string formula
-        json rolls "number[]"
-        number total
-        string createdAt
-    }
-
-    SETTINGS {
-        string key PK
-        json value
+    combatants {
+        uuid id PK
+        uuid encounter_id FK
+        uuid template_id FK "nullable"
+        varchar type "monster | pc"
+        varchar name
+        integer initiative "nullable"
+        integer initiative_bonus
+        integer ac
+        integer max_hp
+        integer current_hp
+        integer temp_hp
+        varchar speed
+        text_array conditions "text[]"
+        jsonb actions
+        integer position
     }
 ```
 
 ---
 
-## 4. Schema Dexie.js e Contratos TypeScript (Referência de Implementação)
+## 5. Implementação Prisma (`schema.prisma`), Constraints SQL e Seeds
 
-A definição abaixo traduz diretamente a modelagem para a camada de infraestrutura (Dexie.js) e de domínio (TypeScript estrito, sem dependências de framework):
+### 5.1. `prisma/schema.prisma`
 
-```ts
-// Contratos de Domínio
-
-export interface Campaign {
-  id: string;
-  name: string;
-  system: string;
-  createdAt: string;
-  updatedAt: string;
+```prisma
+generator client {
+  provider = "prisma-client-js"
 }
 
-export interface SessionNote {
-  id: string;
-  campaignId: string;
-  title: string;
-  content: string;
-  sessionDate: string;
-  createdAt: string;
-  updatedAt: string;
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
-export interface PlayerCharacter {
-  id: string;
-  campaignId: string;
-  name: string;
-  ac: number;
-  maxHp: number;
-  currentHp: number;
-  passivePerception: number;
-  updatedAt: string;
+model Campaign {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(100)
+  system    String   @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  notes      SessionNote[]
+  monsters   Monster[]
+  encounters Encounter[]
+
+  @@map("campaigns")
 }
 
-export interface MonsterAction {
-  id: string;
-  name: string;
-  attackBonus?: number;
-  damageFormula?: string;
-  description?: string;
+model SessionNote {
+  id         String   @id @default(uuid()) @db.Uuid
+  campaignId String   @map("campaign_id") @db.Uuid
+  title      String   @db.VarChar(150)
+  content    String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId], map: "idx_session_notes_campaign_id")
+  @@map("session_notes")
 }
 
-export interface MonsterTemplate {
-  id: string;
-  campaignId: string;
-  name: string;
-  ac: number;
-  maxHp: number;
-  speed: string;
-  initiativeBonus: number;
-  actions: MonsterAction[];
-  updatedAt: string;
+model Monster {
+  id              String   @id @default(uuid()) @db.Uuid
+  campaignId      String   @map("campaign_id") @db.Uuid
+  name            String   @db.VarChar(100)
+  ac              Int      @db.Integer
+  maxHp           Int      @map("max_hp") @db.Integer
+  speed           String   @db.VarChar(50)
+  initiativeBonus Int      @map("initiative_bonus") @db.Integer
+  actions         Json     @default("[]") @db.JsonB
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  campaign   Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  combatants Combatant[]
+
+  @@index([campaignId], map: "idx_monsters_campaign_id")
+  @@map("monsters")
 }
 
-export type EncounterStatus = 'draft' | 'active' | 'finished';
+model Encounter {
+  id        String   @id @default(uuid()) @db.Uuid
+  campaignId String  @map("campaign_id") @db.Uuid
+  name      String   @db.VarChar(100)
+  round     Int      @default(1) @db.Integer
+  turnIndex Int      @default(0) @map("turn_index") @db.Integer
+  isActive  Boolean  @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
 
-export interface BaseCombatantInstance {
-  id: string;
-  type: 'monster' | 'pc';
-  name: string;
-  initiative: number | null;
-  conditions: string[];
+  campaign   Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  combatants Combatant[]
+
+  @@index([campaignId], map: "idx_encounters_campaign_id")
+  @@map("encounters")
 }
 
-export interface MonsterCombatantInstance extends BaseCombatantInstance {
-  type: 'monster';
-  templateId?: string;
-  ac: number;
-  maxHp: number;
-  currentHp: number;
-  tempHp: number;
-  speed: string;
-  initiativeBonus: number;
-  actions: MonsterAction[];
-}
+model Combatant {
+  id              String   @id @default(uuid()) @db.Uuid
+  encounterId     String   @map("encounter_id") @db.Uuid
+  templateId      String?  @map("template_id") @db.Uuid
+  type            String   @db.VarChar(10)
+  name            String   @db.VarChar(100)
+  initiative      Int?     @db.Integer
+  initiativeBonus Int      @map("initiative_bonus") @db.Integer
+  ac              Int      @db.Integer
+  maxHp           Int      @map("max_hp") @db.Integer
+  currentHp       Int      @map("current_hp") @db.Integer
+  tempHp          Int      @default(0) @map("temp_hp") @db.Integer
+  speed           String   @db.VarChar(50)
+  conditions      String[] @default([])
+  actions         Json     @default("[]") @db.JsonB
+  position        Int      @db.Integer
 
-export interface PcCombatantInstance extends BaseCombatantInstance {
-  type: 'pc';
-  pcId: string;
-}
+  encounter Encounter @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  template  Monster?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
 
-export type CombatantInstance = MonsterCombatantInstance | PcCombatantInstance;
-
-export interface Encounter {
-  id: string;
-  campaignId: string;
-  name: string;
-  status: EncounterStatus;
-  round: number;
-  activeTurnIndex: number;
-  combatants: CombatantInstance[];
-  updatedAt: string;
-}
-
-export interface RollLog {
-  id: string;
-  campaignId: string;
-  encounterId?: string;
-  sourceLabel: string;
-  formula: string;
-  rolls: number[];
-  total: number;
-  createdAt: string;
-}
-
-export interface AppSetting<T = unknown> {
-  key: string;
-  value: T;
+  @@index([encounterId, position], map: "idx_combatants_encounter_id_position")
+  @@index([templateId], map: "idx_combatants_template_id")
+  @@map("combatants")
 }
 ```
 
-```ts
-// Infraestrutura: Schema Dexie.js (IndexedDB)
-import Dexie, { type Table } from 'dexie';
+### 5.2. Constraints e Índice Único Parcial na Migration SQL
 
-export class BeholderDatabase extends Dexie {
-  campaigns!: Table<Campaign, string>;
-  sessions!: Table<SessionNote, string>;
-  pcs!: Table<PlayerCharacter, string>;
-  monsters!: Table<MonsterTemplate, string>;
-  encounters!: Table<Encounter, string>;
-  rollLogs!: Table<RollLog, string>;
-  settings!: Table<AppSetting, string>;
+Como o Prisma não gera `CHECK` constraints nem índices únicos parciais nativamente no `schema.prisma`, a migration inicial (`prisma migrate dev --create-only`) deve incluir o SQL complementar abaixo:
 
-  constructor() {
-    super('beholder-db');
-    this.version(1).stores({
-      campaigns: 'id, updatedAt',
-      sessions: 'id, [campaignId+id], [campaignId+sessionDate]',
-      pcs: 'id, [campaignId+id]',
-      monsters: 'id, [campaignId+id], [campaignId+name]',
-      encounters: 'id, [campaignId+id], [campaignId+status]',
-      rollLogs: 'id, [campaignId+createdAt]',
-      settings: 'key',
-    });
-  }
-}
+```sql
+-- Regra de negócio (409 ACTIVE_ENCOUNTER_CONFLICT): no máximo 1 encontro ativo por campanha
+CREATE UNIQUE INDEX uq_encounters_one_active_per_campaign
+  ON encounters (campaign_id)
+  WHERE is_active = true;
+
+-- Limites do contrato em monsters
+ALTER TABLE monsters
+  ADD CONSTRAINT chk_monsters_ac CHECK (ac BETWEEN 0 AND 50),
+  ADD CONSTRAINT chk_monsters_max_hp CHECK (max_hp >= 1),
+  ADD CONSTRAINT chk_monsters_initiative_bonus CHECK (initiative_bonus BETWEEN -10 AND 20);
+
+-- Limites do contrato em encounters
+ALTER TABLE encounters
+  ADD CONSTRAINT chk_encounters_round CHECK (round >= 1),
+  ADD CONSTRAINT chk_encounters_turn_index CHECK (turn_index >= 0);
+
+-- Limites do contrato em combatants
+ALTER TABLE combatants
+  ADD CONSTRAINT chk_combatants_type CHECK (type IN ('monster', 'pc')),
+  ADD CONSTRAINT chk_combatants_ac CHECK (ac BETWEEN 0 AND 50),
+  ADD CONSTRAINT chk_combatants_max_hp CHECK (max_hp >= 1),
+  ADD CONSTRAINT chk_combatants_temp_hp CHECK (temp_hp >= 0),
+  ADD CONSTRAINT chk_combatants_initiative_bonus CHECK (initiative_bonus BETWEEN -10 AND 20),
+  ADD CONSTRAINT chk_combatants_position CHECK (position >= 0);
 ```
+
+### 5.3. Dados Iniciais (Seeds — `prisma/seed.ts`)
+
+Para demonstrar o sistema funcionando e validar o requisito de carga (< 1,5 s), o script de *seed* cria dados exclusivamente fictícios:
+
+* **1 Campanha:** `"Mina Perdida"` (`system: "D&D 5e"`).
+* **1 Nota de Sessão:** `"Sessão 1 — Estrada para Phandalin"` vinculada à campanha.
+* **3 Moldes de Monstros no Bestiário:**
+  1. `"Goblin"` (CA `15`, PV `7`, deslocamento `"9 m"`, iniciativa `+2`, ação `"Cimitarra"` com `attackBonus: 4`, `damageFormula: "1d6+2"`).
+  2. `"Lobo"` (CA `13`, PV `11`, deslocamento `"12 m"`, iniciativa `+2`, ação `"Mordida"` com `attackBonus: 4`, `damageFormula: "2d4+2"`).
+  3. `"Bugbear"` (CA `16`, PV `27`, deslocamento `"9 m"`, iniciativa `+2`, ação `"Maça Estrela"` com `attackBonus: 4`, `damageFormula: "2d8+2"`).
+* **1 Encontro Pré-montado:** `"Emboscada"` (`isActive: false`, `round: 1`, `turnIndex: 0`), com 3 combatentes instanciados por snapshot (`"Goblin 1"`, `"Goblin 2"` e `"Lobo 1"`, em `position` `0`, `1` e `2`, cada um referenciando seu `templateId`).
 
 ---
 
-## 5. Atendimento aos Critérios Arquiteturais e de Validação
+## 6. Pontos de Alinhamento Pendentes com o Grupo
 
-* **Carga < 1,5s (RNF02 / Matriz de Validação):** Ao selecionar uma campanha, o sistema executa apenas consultas indexadas por `campaignId` (4 leituras principais em paralelo para até 50 fichas e 20 encontros), sem junções em memória.
-* **Integridade de Combates Passados (HU03A / ADR-003):** O *Deep Snapshot* em `encounters.combatants` garante independência total entre o catálogo `monsters` e instâncias já criadas.
-* **Backup e Portabilidade JSON (ADR-001):** Exportar uma campanha (ou toda a base) resume-se a serializar os documentos retornados pelas consultas por `campaignId` em um único arquivo `.json`.
-* **Evolução Controlada (ADR-002):** A redução para 5 tabelas principais (+ 2 auxiliares simples) minimiza o número de *migrations* futuras no versionamento do Dexie.
+Antes de congelar as *migrations* e o contrato OpenAPI, vale confirmar três decisões entre o modelo do banco e [contrato_da_api_rest.md](./contrato_da_api_rest.md):
+
+1. **Tabela `combatants` vs. `jsonb` em `encounters`:** Este documento adota a tabela própria `combatants` (recomendado por explicitar a relação no ER, facilitar a checagem do `id` no snapshot e manter a regravação em transação no `PUT /encounters/:id`). A alternativa seria embutir `combatants` como `jsonb` dentro de `encounters` (gravação mais simples, porém ER menos expressivo).
+2. **Campos do PJ em combate (`type = 'pc'`):** A HU04 exige apenas nome e iniciativa manual para PJs, mas o contrato atual obriga `maxHp >= 1`, `ac` e `initiativeBonus` para todo combatente no `PUT /encounters/:id`. Se o mestre não precisar informar CA/PV de PJs ao adicioná-los no rastreador, será necessário tornar `ac`, `max_hp`, `current_hp`, `temp_hp` e `initiative_bonus` anuláveis quando `type = 'pc'` (ajustando os `CHECK`s e o schema Zod do contrato).
+3. **Campo `speed` em `combatants`:** O snapshot atual copia `speed` do monstro para `combatants`, mas o payload de `PUT /encounters/:id` no contrato ainda não inclui `speed`. O grupo deve decidir entre incluir `speed` no contrato da API (para exibir o deslocamento durante o turno sem depender do molde) ou removê-lo da tabela `combatants`.

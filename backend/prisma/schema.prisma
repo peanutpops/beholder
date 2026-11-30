@@ -1,0 +1,100 @@
+// Schema derivado de docs/modelagem_banco_de_dados.md (seção 5.1).
+// As migrations e os seeds serão criados na Etapa 4.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Campaign {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(100)
+  system    String   @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  notes      SessionNote[]
+  monsters   Monster[]
+  encounters Encounter[]
+
+  @@map("campaigns")
+}
+
+model SessionNote {
+  id         String   @id @default(uuid()) @db.Uuid
+  campaignId String   @map("campaign_id") @db.Uuid
+  title      String   @db.VarChar(150)
+  content    String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId], map: "idx_session_notes_campaign_id")
+  @@map("session_notes")
+}
+
+model Monster {
+  id              String   @id @default(uuid()) @db.Uuid
+  campaignId      String   @map("campaign_id") @db.Uuid
+  name            String   @db.VarChar(100)
+  ac              Int      @db.Integer
+  maxHp           Int      @map("max_hp") @db.Integer
+  speed           String   @db.VarChar(50)
+  initiativeBonus Int      @map("initiative_bonus") @db.Integer
+  actions         Json     @default("[]") @db.JsonB
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  campaign   Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  combatants Combatant[]
+
+  @@index([campaignId], map: "idx_monsters_campaign_id")
+  @@map("monsters")
+}
+
+model Encounter {
+  id        String   @id @default(uuid()) @db.Uuid
+  campaignId String  @map("campaign_id") @db.Uuid
+  name      String   @db.VarChar(100)
+  round     Int      @default(1) @db.Integer
+  turnIndex Int      @default(0) @map("turn_index") @db.Integer
+  isActive  Boolean  @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  campaign   Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  combatants Combatant[]
+
+  @@index([campaignId], map: "idx_encounters_campaign_id")
+  @@map("encounters")
+}
+
+model Combatant {
+  id              String   @id @default(uuid()) @db.Uuid
+  encounterId     String   @map("encounter_id") @db.Uuid
+  templateId      String?  @map("template_id") @db.Uuid
+  type            String   @db.VarChar(10)
+  name            String   @db.VarChar(100)
+  initiative      Int?     @db.Integer
+  initiativeBonus Int?     @map("initiative_bonus") @db.Integer
+  ac              Int?     @db.Integer
+  maxHp           Int?     @map("max_hp") @db.Integer
+  currentHp       Int?     @map("current_hp") @db.Integer
+  tempHp          Int      @default(0) @map("temp_hp") @db.Integer
+  speed           String?  @db.VarChar(50)
+  conditions      String[] @default([])
+  actions         Json     @default("[]") @db.JsonB
+  position        Int      @db.Integer
+
+  encounter Encounter @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  template  Monster?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([encounterId, position], map: "idx_combatants_encounter_id_position")
+  @@index([templateId], map: "idx_combatants_template_id")
+  @@map("combatants")
+}

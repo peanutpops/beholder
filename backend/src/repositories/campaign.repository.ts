@@ -13,3 +13,16 @@ export async function findAllCampaigns(): Promise<CampaignSummary[]> {
     orderBy: { updatedAt: 'desc' },
   });
 }
+
+export async function findCampaignById(id: string): Promise<{ id: string } | null> {
+  return prisma.campaign.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+}
+
+export async function deleteCampaignById(id: string): Promise<void> {
+  await prisma.campaign.delete({
+    where: { id },
+  });
+}

@@ -1,10 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { findAllCampaigns } from '../repositories/campaign.repository.js';
-import { listCampaigns } from './campaign.service.js';
+import {
+  deleteCampaignById,
+  findAllCampaigns,
+  findCampaignById,
+} from '../repositories/campaign.repository.js';
+import { CampaignNotFoundError, deleteCampaign, listCampaigns } from './campaign.service.js';
 
-vi.mock('../repositories/campaign.repository.js', () => ({ findAllCampaigns: vi.fn() }));
+vi.mock('../repositories/campaign.repository.js', () => ({
+  findAllCampaigns: vi.fn(),
+  findCampaignById: vi.fn(),
+  deleteCampaignById: vi.fn(),
+}));
 
 const findAllCampaignsMock = vi.mocked(findAllCampaigns);
+const findCampaignByIdMock = vi.mocked(findCampaignById);
+const deleteCampaignByIdMock = vi.mocked(deleteCampaignById);
 
 describe('listCampaigns', () => {
   beforeEach(() => {
@@ -35,5 +45,38 @@ describe('listCampaigns', () => {
     findAllCampaignsMock.mockRejectedValue(new Error('conexão recusada'));
 
     await expect(listCampaigns()).rejects.toThrow('conexão recusada');
+  });
+});
+
+describe('deleteCampaign', () => {
+  const campaignId = '0b6f4d1e-7c2a-4f3b-9a1d-2e5c8f7a6b40';
+
+  beforeEach(() => {
+    findCampaignByIdMock.mockReset();
+    deleteCampaignByIdMock.mockReset();
+  });
+
+  it('verifica existência e remove a campanha quando encontrada', async () => {
+    findCampaignByIdMock.mockResolvedValue({ id: campaignId });
+    deleteCampaignByIdMock.mockResolvedValue();
+
+    await expect(deleteCampaign(campaignId)).resolves.toBeUndefined();
+
+    expect(findCampaignByIdMock).toHaveBeenCalledWith(campaignId);
+    expect(deleteCampaignByIdMock).toHaveBeenCalledWith(campaignId);
+  });
+
+  it('lança CampaignNotFoundError quando a campanha não existe', async () => {
+    findCampaignByIdMock.mockResolvedValue(null);
+
+    await expect(deleteCampaign(campaignId)).rejects.toThrow(CampaignNotFoundError);
+
+    expect(deleteCampaignByIdMock).not.toHaveBeenCalled();
+  });
+
+  it('propaga o erro quando o repositório falha', async () => {
+    findCampaignByIdMock.mockRejectedValue(new Error('conexão recusada'));
+
+    await expect(deleteCampaign(campaignId)).rejects.toThrow('conexão recusada');
   });
 });

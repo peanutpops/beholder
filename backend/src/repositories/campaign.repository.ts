@@ -7,10 +7,28 @@ export interface CampaignSummary {
   updatedAt: Date;
 }
 
+export interface NewCampaign {
+  name: string;
+  system: string;
+}
+
+export interface CreatedCampaign {
+  id: string;
+  name: string;
+  system: string;
+}
+
 export async function findAllCampaigns(): Promise<CampaignSummary[]> {
   return prisma.campaign.findMany({
     select: { id: true, name: true, system: true, updatedAt: true },
     orderBy: { updatedAt: 'desc' },
+  });
+}
+
+export async function insertCampaign(campaignInput: NewCampaign): Promise<CreatedCampaign> {
+  return prisma.campaign.create({
+    data: { name: campaignInput.name, system: campaignInput.system },
+    select: { id: true, name: true, system: true },
   });
 }
 

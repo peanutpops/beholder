@@ -8,6 +8,7 @@ import { sessionNoteRouter } from './routes/session-note.routes.js';
 export const app = express();
 
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',') }));
+app.use(express.json());
 
 app.get('/health', async (_req, res) => {
   try {

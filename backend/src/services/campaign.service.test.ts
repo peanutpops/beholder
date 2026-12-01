@@ -3,18 +3,26 @@ import {
   deleteCampaignById,
   findAllCampaigns,
   findCampaignById,
+  insertCampaign,
 } from '../repositories/campaign.repository.js';
-import { CampaignNotFoundError, deleteCampaign, listCampaigns } from './campaign.service.js';
+import {
+  CampaignNotFoundError,
+  createCampaign,
+  deleteCampaign,
+  listCampaigns,
+} from './campaign.service.js';
 
 vi.mock('../repositories/campaign.repository.js', () => ({
   findAllCampaigns: vi.fn(),
   findCampaignById: vi.fn(),
   deleteCampaignById: vi.fn(),
+  insertCampaign: vi.fn(),
 }));
 
 const findAllCampaignsMock = vi.mocked(findAllCampaigns);
 const findCampaignByIdMock = vi.mocked(findCampaignById);
 const deleteCampaignByIdMock = vi.mocked(deleteCampaignById);
+const insertCampaignMock = vi.mocked(insertCampaign);
 
 describe('listCampaigns', () => {
   beforeEach(() => {
@@ -78,5 +86,28 @@ describe('deleteCampaign', () => {
     findCampaignByIdMock.mockRejectedValue(new Error('conexão recusada'));
 
     await expect(deleteCampaign(campaignId)).rejects.toThrow('conexão recusada');
+  });
+});
+
+describe('createCampaign', () => {
+  beforeEach(() => {
+    insertCampaignMock.mockReset();
+  });
+
+  it('grava a campanha pelo repositório e devolve a campanha criada', async () => {
+    const campaignInput = { name: 'A Maldição de Strahd', system: 'D&D 5e' };
+    const createdCampaign = { id: '0b6f4d1e-7c2a-4f3b-9a1d-2e5c8f7a6b40', ...campaignInput };
+    insertCampaignMock.mockResolvedValue(createdCampaign);
+
+    await expect(createCampaign(campaignInput)).resolves.toEqual(createdCampaign);
+    expect(insertCampaignMock).toHaveBeenCalledWith(campaignInput);
+  });
+
+  it('propaga o erro do repositório', async () => {
+    insertCampaignMock.mockRejectedValue(new Error('conexão recusada'));
+
+    await expect(createCampaign({ name: 'Tormenta', system: 'Tormenta20' })).rejects.toThrow(
+      'conexão recusada',
+    );
   });
 });

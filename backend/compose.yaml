@@ -1,0 +1,13 @@
+# PostgreSQL só para os testes (`npm test`). Os dados ficam em memória (tmpfs) e somem quando o
+# contêiner para. Os testes nunca usam o Neon: ver `vitest.config.ts`.
+services:
+  test-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: beholder
+      POSTGRES_PASSWORD: beholder
+      POSTGRES_DB: beholder_test
+    ports:
+      - '127.0.0.1:5433:5432'
+    tmpfs:
+      - /var/lib/postgresql/data

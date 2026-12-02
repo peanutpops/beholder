@@ -4,8 +4,8 @@ import { app } from '../app.js';
 import { findCampaignDetailsById } from '../repositories/campaign.repository.js';
 import { campaignDetailsFixture } from '../test-fixtures/campaign-details.fixture.js';
 
-// Ainda não há migrations (Etapa 4), então a rota é testada de ponta a ponta com o
-// repositório simulado: routes → controller → service → middleware de erro.
+// Repositório simulado: testes rápidos de validação e erros pelas camadas (routes → controller →
+// service → middleware de erro). O que depende do banco real fica nos arquivos `*.db.test.ts`.
 vi.mock('../repositories/campaign.repository.js', () => ({
   findCampaignDetailsById: vi.fn(),
 }));
@@ -51,17 +51,6 @@ describe('GET /api/v1/campaigns/:id — sucesso', () => {
       monsters: [],
       encounters: [],
     });
-  });
-
-  it('mantém os combatentes na ordem devolvida pelo repositório (ordem de position)', async () => {
-    findCampaignDetailsByIdMock.mockResolvedValue(campaignDetailsFixture);
-
-    const response = await request(app).get(`/api/v1/campaigns/${campaignId}`);
-
-    const combatantNames = response.body.encounters[0].combatants.map(
-      (combatant: { name: string }) => combatant.name,
-    );
-    expect(combatantNames).toEqual(['Goblin 1', 'Tharivol']);
   });
 });
 

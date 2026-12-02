@@ -8,8 +8,8 @@ import {
 import { findCampaignMonstersByIds } from '../repositories/monster.repository.js';
 import { campaignIdFixture, goblinFixture } from '../test-fixtures/monster.fixture.js';
 
-// Ainda não há migrations (Etapa 4), então a rota é testada de ponta a ponta
-// com os repositórios simulados: routes → controller → service → middleware de erro.
+// Repositório simulado: testes rápidos de validação e erros pelas camadas (routes → controller →
+// service → middleware de erro). O que depende do banco real fica nos arquivos `*.db.test.ts`.
 vi.mock('../repositories/encounter.repository.js', () => ({
   findEncounterCombatantNames: vi.fn(),
   insertEncounterCombatants: vi.fn(),

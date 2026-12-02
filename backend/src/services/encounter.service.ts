@@ -3,6 +3,8 @@ import { EncounterNotFoundError } from '../errors/encounter-not-found-error.js';
 import { MonsterNotFoundError } from '../errors/monster-not-found-error.js';
 import { findCampaignById, type EncounterDetails } from '../repositories/campaign.repository.js';
 import {
+  deleteEncounterById,
+  findEncounterById,
   findEncounterCombatantNames,
   insertEncounter,
   insertEncounterCombatants,
@@ -115,4 +117,13 @@ export async function addMonstersToEncounter(
     firstPosition: combatantNames.length,
     combatants,
   });
+}
+
+export async function deleteEncounter(id: string): Promise<void> {
+  const existingEncounter = await findEncounterById(id);
+  if (!existingEncounter) {
+    throw new EncounterNotFoundError();
+  }
+
+  await deleteEncounterById(id);
 }

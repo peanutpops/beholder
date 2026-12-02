@@ -3,7 +3,9 @@ import {
   deleteCampaignById,
   findAllCampaigns,
   findCampaignById,
+  findCampaignDetailsById,
   insertCampaign,
+  type CampaignDetails,
   type CampaignSummary,
   type CreatedCampaign,
   type NewCampaign,
@@ -17,6 +19,15 @@ export class CampaignNotFoundError extends NotFoundError {
 
 export async function listCampaigns(): Promise<CampaignSummary[]> {
   return findAllCampaigns();
+}
+
+export async function getCampaignDetails(id: string): Promise<CampaignDetails> {
+  const campaignDetails = await findCampaignDetailsById(id);
+  if (!campaignDetails) {
+    throw new CampaignNotFoundError();
+  }
+
+  return campaignDetails;
 }
 
 export async function createCampaign(campaignInput: NewCampaign): Promise<CreatedCampaign> {

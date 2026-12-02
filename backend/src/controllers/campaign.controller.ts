@@ -1,6 +1,11 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { createCampaign, deleteCampaign, listCampaigns } from '../services/campaign.service.js';
+import {
+  createCampaign,
+  deleteCampaign,
+  getCampaignDetails,
+  listCampaigns,
+} from '../services/campaign.service.js';
 import { createCampaignSchema } from './campaign.schema.js';
 
 const campaignIdParamsSchema = z.object({
@@ -17,6 +22,12 @@ export async function handleCreateCampaign(req: Request, res: Response): Promise
   const campaignInput = createCampaignSchema.parse(req.body ?? {});
   const campaign = await createCampaign(campaignInput);
   res.status(201).json(campaign);
+}
+
+export async function handleGetCampaign(req: Request, res: Response): Promise<void> {
+  const { id } = campaignIdParamsSchema.parse(req.params);
+  const campaignDetails = await getCampaignDetails(id);
+  res.status(200).json(campaignDetails);
 }
 
 export async function handleDeleteCampaign(req: Request, res: Response): Promise<void> {

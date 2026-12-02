@@ -26,6 +26,7 @@ const insertEncounterMock = vi.mocked(insertEncounter);
 
 const encountersUrl = `/api/v1/campaigns/${campaignIdFixture}/encounters`;
 const encounterId = '7e4f1a23-6c8d-4b9e-8f0a-1b2c3d4e5f60';
+const oneGoblinItem = { monsterId: goblinFixture.id, quantity: 1 };
 const ambushInput = {
   name: 'Emboscada',
   monsters: [
@@ -108,6 +109,15 @@ describe('POST /api/v1/campaigns/:id/encounters — sucesso', () => {
     expect(upperLimits.body.combatants[19].name).toBe('Goblin 20');
   });
 
+  it('aceita a lista monsters com 20 itens', async () => {
+    const response = await request(app)
+      .post(encountersUrl)
+      .send({ name: 'Horda', monsters: Array(20).fill(oneGoblinItem) });
+
+    expect(response.status).toBe(201);
+    expect(response.body.combatants).toHaveLength(20);
+  });
+
   it('remove espaços das pontas do name e descarta campos fora do contrato', async () => {
     await request(app)
       .post(encountersUrl)
@@ -152,6 +162,11 @@ const invalidBodyScenarios = [
     scenario: 'name acima do limite',
     body: { ...ambushInput, name: 'a'.repeat(101) },
     details: [{ field: 'name', message: 'Deve ter no máximo 100 caracteres.' }],
+  },
+  {
+    scenario: 'lista monsters com mais de 20 itens',
+    body: { name: 'Horda', monsters: Array(21).fill(oneGoblinItem) },
+    details: [{ field: 'monsters', message: 'Deve ter no máximo 20 itens.' }],
   },
 ];
 

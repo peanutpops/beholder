@@ -1,0 +1,39 @@
+import type { Prisma } from '@prisma/client';
+import {
+  combatantDetailsSelect,
+  type CombatantDetails,
+  type EncounterDetails,
+} from './campaign.repository.js';
+import { prisma } from './prisma-client.js';
+
+export type NewCombatant = Omit<CombatantDetails, 'id'>;
+
+// `round`, `turnIndex` e `isActive` ficam com os padrões do schema (1, 0 e false).
+// O create aninhado grava o encontro e os combatentes em uma única transação.
+export async function insertEncounter(
+  campaignId: string,
+  encounterInput: { name: string; combatants: NewCombatant[] },
+): Promise<EncounterDetails> {
+  return prisma.encounter.create({
+    data: {
+      campaignId,
+      name: encounterInput.name,
+      combatants: {
+        // A ordem da lista vira a coluna `position` (ordem do rastreador).
+        create: encounterInput.combatants.map((combatant, position) => ({
+          ...combatant,
+          actions: combatant.actions as Prisma.InputJsonValue,
+          position,
+        })),
+      },
+    },
+    select: {
+      id: true,
+      name: true,
+      round: true,
+      turnIndex: true,
+      isActive: true,
+      combatants: { select: combatantDetailsSelect, orderBy: { position: 'asc' } },
+    },
+  });
+}

@@ -89,7 +89,7 @@ export interface CampaignDetails {
   encounters: EncounterDetails[];
 }
 
-const combatantDetailsSelect = {
+export const combatantDetailsSelect = {
   id: true,
   type: true,
   templateId: true,

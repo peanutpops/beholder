@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import type { Monster } from '../domain/campaign';
-import { ApiError } from '../services/api';
 import { useCampaignStore } from '../stores/campaign-store';
 import Button from './Button';
+import { toFieldErrors } from './field-errors';
 import FormField from './FormField';
 import MonsterActionFields from './MonsterActionFields';
 import StatusMessage from './StatusMessage';
@@ -20,10 +20,6 @@ interface MonsterFormProps {
   autoFocus: boolean;
   onSaved: (monsterName: string) => void;
   onCancel: () => void;
-}
-
-function toFieldErrors(error: ApiError): Record<string, string> {
-  return Object.fromEntries(error.details.map((detail) => [detail.field, detail.message]));
 }
 
 export default function MonsterForm({ monster, autoFocus, onSaved, onCancel }: MonsterFormProps) {
@@ -57,8 +53,7 @@ export default function MonsterForm({ monster, autoFocus, onSaved, onCancel }: M
       await saveMonster(toMonsterInput(formValues), monster?.id);
       onSaved(formValues.name.trim());
     } catch (error) {
-      const isValidationError = error instanceof ApiError && error.details.length > 0;
-      setFieldErrors(isValidationError ? toFieldErrors(error) : {});
+      setFieldErrors(toFieldErrors(error));
       setErrorMessage((error as Error).message);
       setIsSaving(false);
     }

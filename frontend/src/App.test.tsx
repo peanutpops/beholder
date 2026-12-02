@@ -10,13 +10,13 @@ import { campaignFixture, savedEncounterFixture } from './test-fixtures/campaign
 // Só a página de status chama a API diretamente pelo App; a store tem as ações trocadas abaixo.
 vi.mock('./services/api', () => ({ fetchHealth: vi.fn() }));
 
-const loadFirstCampaignMock = vi.fn<() => Promise<void>>();
+const loadCampaignsMock = vi.fn<() => Promise<void>>();
 const reloadCampaignMock = vi.fn<() => Promise<void>>();
 
 function renderApp(state: Partial<ReturnType<typeof useCampaignStore.getState>> = {}) {
   useCampaignStore.setState({
     ...useCampaignStore.getInitialState(),
-    loadFirstCampaign: loadFirstCampaignMock,
+    loadCampaigns: loadCampaignsMock,
     reloadCampaign: reloadCampaignMock,
     ...state,
   });
@@ -32,7 +32,7 @@ describe('App: estados da campanha', () => {
   it('carrega a primeira campanha ao abrir', () => {
     renderApp();
 
-    expect(loadFirstCampaignMock).toHaveBeenCalledTimes(1);
+    expect(loadCampaignsMock).toHaveBeenCalledTimes(1);
   });
 
   it('avisa que o servidor pode levar até 1 minuto enquanto carrega', () => {
@@ -55,6 +55,16 @@ describe('App: estados da campanha', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Nenhuma campanha cadastrada.');
     expect(screen.getByText('Nenhuma campanha selecionada')).toBeInTheDocument();
+  });
+
+  it('sem campanha, a aba Campanha mostra o formulário e as outras só o aviso', async () => {
+    const user = renderApp();
+
+    expect(screen.getByRole('button', { name: 'Criar campanha' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Bestiário' }));
+
+    expect(screen.getByRole('status')).toHaveTextContent('Nenhuma campanha cadastrada.');
+    expect(screen.queryByRole('button', { name: 'Criar campanha' })).not.toBeInTheDocument();
   });
 });
 

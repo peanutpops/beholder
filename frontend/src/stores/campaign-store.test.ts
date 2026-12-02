@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addEncounterMonsters,
+  createCampaign,
   createEncounter,
   createMonster,
+  deleteCampaign,
   deleteEncounter,
   deleteMonster,
   fetchCampaign,
@@ -22,6 +24,8 @@ import { useCampaignStore } from './campaign-store';
 vi.mock('../services/api', () => ({
   fetchCampaigns: vi.fn(),
   fetchCampaign: vi.fn(),
+  createCampaign: vi.fn(),
+  deleteCampaign: vi.fn(),
   createMonster: vi.fn(),
   updateMonster: vi.fn(),
   deleteMonster: vi.fn(),
@@ -43,15 +47,23 @@ beforeEach(() => {
   useCampaignStore.setState(useCampaignStore.getInitialState());
 });
 
-describe('loadFirstCampaign', () => {
-  it('carrega a primeira campanha da lista', async () => {
-    vi.mocked(fetchCampaigns).mockResolvedValue([campaignSummary]);
+const otherCampaignSummary = {
+  id: '4e7a9c1b-3d5f-4a2c-8b6e-0f1a2b3c4d55',
+  name: 'Torre do Mago',
+  system: 'Tormenta20',
+  updatedAt: '2026-11-30T20:00:00.000Z',
+};
+
+describe('loadCampaigns', () => {
+  it('guarda o menu e abre a primeira campanha da lista', async () => {
+    vi.mocked(fetchCampaigns).mockResolvedValue([campaignSummary, otherCampaignSummary]);
     vi.mocked(fetchCampaign).mockResolvedValue(campaignFixture);
 
-    await useCampaignStore.getState().loadFirstCampaign();
+    await useCampaignStore.getState().loadCampaigns();
 
     expect(fetchCampaign).toHaveBeenCalledWith(campaignFixture.id);
     expect(useCampaignStore.getState()).toMatchObject({
+      campaigns: [campaignSummary, otherCampaignSummary],
       campaign: campaignFixture,
       isLoading: false,
       errorMessage: null,
@@ -61,21 +73,115 @@ describe('loadFirstCampaign', () => {
   it('fica sem campanha quando a lista está vazia', async () => {
     vi.mocked(fetchCampaigns).mockResolvedValue([]);
 
-    await useCampaignStore.getState().loadFirstCampaign();
+    await useCampaignStore.getState().loadCampaigns();
 
     expect(fetchCampaign).not.toHaveBeenCalled();
-    expect(useCampaignStore.getState()).toMatchObject({ campaign: null, isLoading: false });
+    expect(useCampaignStore.getState()).toMatchObject({
+      campaigns: [],
+      campaign: null,
+      isLoading: false,
+    });
   });
 
   it('guarda a mensagem do erro e desliga o carregamento', async () => {
     vi.mocked(fetchCampaigns).mockRejectedValue(new Error('Não foi possível conectar à API.'));
 
-    await useCampaignStore.getState().loadFirstCampaign();
+    await useCampaignStore.getState().loadCampaigns();
 
     expect(useCampaignStore.getState()).toMatchObject({
       errorMessage: 'Não foi possível conectar à API.',
       isLoading: false,
     });
+  });
+});
+
+describe('selectCampaign', () => {
+  it('troca de campanha sem ligar o carregamento da tela inteira', async () => {
+    const otherCampaign = { ...campaignFixture, ...otherCampaignSummary, monsters: [] };
+    useCampaignStore.setState({ campaign: campaignFixture });
+    vi.mocked(fetchCampaigns).mockResolvedValue([campaignSummary, otherCampaignSummary]);
+    vi.mocked(fetchCampaign).mockResolvedValue(otherCampaign);
+
+    const selecting = useCampaignStore.getState().selectCampaign(otherCampaignSummary.id);
+    expect(useCampaignStore.getState().isLoading).toBe(false);
+    await selecting;
+
+    expect(fetchCampaign).toHaveBeenCalledWith(otherCampaignSummary.id);
+    expect(useCampaignStore.getState()).toMatchObject({
+      campaigns: [campaignSummary, otherCampaignSummary],
+      campaign: otherCampaign,
+    });
+  });
+
+  it('repassa o erro e mantém a campanha atual', async () => {
+    useCampaignStore.setState({ campaign: campaignFixture });
+    vi.mocked(fetchCampaigns).mockRejectedValue(new Error('Não foi possível conectar à API.'));
+
+    await expect(useCampaignStore.getState().selectCampaign('outra')).rejects.toThrow(
+      'Não foi possível conectar à API.',
+    );
+    expect(useCampaignStore.getState()).toMatchObject({
+      campaign: campaignFixture,
+      errorMessage: null,
+    });
+  });
+});
+
+describe('saveCampaign e removeCampaign', () => {
+  const campaignInput = { name: 'Mina Perdida', system: 'D&D 5e' };
+
+  it('cria a campanha e a deixa selecionada', async () => {
+    vi.mocked(createCampaign).mockResolvedValue(campaignSummary);
+    vi.mocked(fetchCampaigns).mockResolvedValue([campaignSummary]);
+    vi.mocked(fetchCampaign).mockResolvedValue(campaignFixture);
+
+    await useCampaignStore.getState().saveCampaign(campaignInput);
+
+    expect(createCampaign).toHaveBeenCalledWith(campaignInput);
+    expect(fetchCampaign).toHaveBeenCalledWith(campaignFixture.id);
+    expect(useCampaignStore.getState().campaign).toBe(campaignFixture);
+  });
+
+  it('repassa o erro da criação sem recarregar', async () => {
+    vi.mocked(createCampaign).mockRejectedValue(new Error('Dados inválidos.'));
+
+    await expect(useCampaignStore.getState().saveCampaign(campaignInput)).rejects.toThrow(
+      'Dados inválidos.',
+    );
+    expect(fetchCampaigns).not.toHaveBeenCalled();
+  });
+
+  it('exclui a campanha e abre a primeira que sobrou', async () => {
+    const otherCampaign = { ...campaignFixture, ...otherCampaignSummary };
+    useCampaignStore.setState({ campaign: campaignFixture });
+    vi.mocked(fetchCampaigns).mockResolvedValue([otherCampaignSummary]);
+    vi.mocked(fetchCampaign).mockResolvedValue(otherCampaign);
+
+    await useCampaignStore.getState().removeCampaign(campaignFixture.id);
+
+    expect(deleteCampaign).toHaveBeenCalledWith(campaignFixture.id);
+    expect(useCampaignStore.getState()).toMatchObject({
+      campaigns: [otherCampaignSummary],
+      campaign: otherCampaign,
+    });
+  });
+
+  it('exclui a última campanha e fica sem campanha', async () => {
+    useCampaignStore.setState({ campaign: campaignFixture, campaigns: [campaignSummary] });
+    vi.mocked(fetchCampaigns).mockResolvedValue([]);
+
+    await useCampaignStore.getState().removeCampaign(campaignFixture.id);
+
+    expect(useCampaignStore.getState()).toMatchObject({ campaigns: [], campaign: null });
+  });
+
+  it('repassa o erro da exclusão sem recarregar', async () => {
+    vi.mocked(deleteCampaign).mockRejectedValue(new Error('Campanha não encontrada.'));
+
+    await expect(useCampaignStore.getState().removeCampaign(campaignFixture.id)).rejects.toThrow(
+      'Campanha não encontrada.',
+    );
+    expect(fetchCampaigns).not.toHaveBeenCalled();
   });
 });
 

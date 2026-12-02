@@ -1,4 +1,11 @@
-import type { Campaign, Combatant, Encounter, Monster, MonsterInput } from '../domain/campaign';
+import type {
+  Campaign,
+  Combatant,
+  Encounter,
+  Monster,
+  MonsterInput,
+  SessionNote,
+} from '../domain/campaign';
 
 // Dados fictícios inspirados no seed da modelagem (seção 5.3).
 const goblinStats = {
@@ -29,6 +36,13 @@ export const wolfFixture: Monster = {
   ...goblinFixture,
   id: '8c1f2e3d-4b5a-4c6d-9e8f-7a6b5c4d3e21',
   name: 'Lobo',
+};
+
+export const noteFixture: SessionNote = {
+  id: '2a4c6e8f-0b1d-4f3a-9c5e-7a9b1c3d5e70',
+  title: 'Sessão 1',
+  content: 'O grupo chegou à mina abandonada.',
+  createdAt: '2026-11-28T22:30:00.000Z',
 };
 
 export const campaignFixture: Campaign = {

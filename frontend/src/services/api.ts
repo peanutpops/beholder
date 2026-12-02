@@ -1,5 +1,6 @@
 import type {
   Campaign,
+  CampaignInput,
   CampaignSummary,
   Encounter,
   EncounterInput,
@@ -7,6 +8,8 @@ import type {
   Monster,
   MonsterInput,
   NewEncounterInput,
+  SessionNote,
+  SessionNoteInput,
 } from '../domain/campaign';
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -65,6 +68,37 @@ export function fetchCampaigns(): Promise<CampaignSummary[]> {
 
 export function fetchCampaign(campaignId: string): Promise<Campaign> {
   return request(`/campaigns/${campaignId}`);
+}
+
+// A resposta do 201 traz só `{ id, name, system }`, sem as listas da carga completa.
+export function createCampaign(campaignInput: CampaignInput): Promise<CampaignSummary> {
+  return request('/campaigns', { method: 'POST', body: JSON.stringify(campaignInput) });
+}
+
+// O servidor apaga em cascata as notas, os monstros e os encontros da campanha.
+export function deleteCampaign(campaignId: string): Promise<void> {
+  return request(`/campaigns/${campaignId}`, { method: 'DELETE' });
+}
+
+export function createNote(
+  campaignId: string,
+  sessionNoteInput: SessionNoteInput,
+): Promise<SessionNote> {
+  return request(`/campaigns/${campaignId}/notes`, {
+    method: 'POST',
+    body: JSON.stringify(sessionNoteInput),
+  });
+}
+
+export function updateNote(
+  noteId: string,
+  sessionNoteInput: SessionNoteInput,
+): Promise<SessionNote> {
+  return request(`/notes/${noteId}`, { method: 'PUT', body: JSON.stringify(sessionNoteInput) });
+}
+
+export function deleteNote(noteId: string): Promise<void> {
+  return request(`/notes/${noteId}`, { method: 'DELETE' });
 }
 
 export function createMonster(campaignId: string, monsterInput: MonsterInput): Promise<Monster> {

@@ -14,6 +14,7 @@ Com base nos requisitos, nas histórias de usuário do escopo do protótipo (**H
 * **Base URL:** `/api/v1` para todas as rotas de negócio. A rota de healthcheck fica **fora** do prefixo, em `GET /health`, para ser usada diretamente pelo Render e pela página de status do frontend.
 * **Formato de Dados:** `application/json` (UTF-8).
 * **Identificadores:** `id` em formato UUID, gerado pelo servidor.
+* **Campos extras:** campos não previstos no payload são ignorados.
 * **Padrão de Erro (ADR-006):** toda resposta de erro tem o mesmo formato. Em erros de validação, o campo `details` lista os campos inválidos.
   ```json
   {
@@ -24,12 +25,13 @@ Com base nos requisitos, nas histórias de usuário do escopo do protótipo (**H
     }
   }
   ```
+  Mensagens usadas em `details`: "Campo obrigatório." (ausente, vazio ou só espaços), "Deve ser um texto." (tipo errado), "Deve ter no máximo N caracteres." (acima do limite) e "ID da campanha inválido." (`:id` fora do formato UUID).
 
 ### Catálogo de Erros
 
 | HTTP | `code` | Quando ocorre |
 | :--- | :--- | :--- |
-| `400` | `VALIDATION_ERROR` | Corpo da requisição ou parâmetro fora das regras de validação (ver seção 6). Também quando o `:id` da rota não é um UUID válido. |
+| `400` | `VALIDATION_ERROR` | Corpo da requisição ou parâmetro fora das regras de validação (ver seção 6). Também quando o `:id` da rota não é um UUID válido, quando o corpo não é um JSON válido ou quando passa de 100 kB; nesses dois últimos casos a resposta não tem `details`. |
 | `404` | `NOT_FOUND` | Campanha, nota, monstro ou encontro inexistente. A `message` indica qual recurso não foi encontrado. |
 | `409` | `ACTIVE_ENCOUNTER_CONFLICT` | Tentativa de ativar um encontro quando outro já está ativo na mesma campanha (ver seção 5). |
 | `500` | `INTERNAL_ERROR` | Erro inesperado no servidor. A `message` é genérica e os detalhes ficam apenas no log do servidor. Pode ocorrer em qualquer rota e não é repetido nas tabelas abaixo. |
@@ -125,8 +127,8 @@ As regras abaixo são implementadas com Zod no backend (ADR-006). O frontend pod
 | Recurso | Campo | Regra |
 | :--- | :--- | :--- |
 | Todos | `:id` da rota, `monsterId` | UUID válido. |
-| Campanha | `name` | Texto obrigatório, 1 a 100 caracteres. |
-| Campanha | `system` | Texto obrigatório, 1 a 50 caracteres (ex.: "D&D 5e"). |
+| Campanha | `name` | Texto obrigatório, 1 a 100 caracteres. Espaços no início e no fim são removidos antes da validação, então um texto só com espaços é recusado. |
+| Campanha | `system` | Texto obrigatório, 1 a 50 caracteres (ex.: "D&D 5e"). Espaços no início e no fim são removidos antes da validação, então um texto só com espaços é recusado. |
 | Nota | `title` | Texto obrigatório, 1 a 150 caracteres. |
 | Nota | `content` | Texto obrigatório, até 10.000 caracteres. |
 | Monstro | `name` | Texto obrigatório, 1 a 100 caracteres. |

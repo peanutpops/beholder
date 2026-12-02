@@ -128,6 +128,7 @@ Dentro de `frontend/`:
 npm install
 npm run dev          # Vite em http://localhost:5173; lê frontend/.env se existir
 npm run build        # o que a Vercel executa (gera dist/)
+npm test             # Vitest + Testing Library em jsdom; não precisa do backend nem do banco
 ```
 
 Nos dois:
@@ -140,7 +141,7 @@ npm run typecheck    # tsc --noEmit: checagem de tipos em modo strict
 
 Os dois lados têm `tsconfig.json` em modo `strict`, só para checagem de tipos (`noEmit`): o `tsx` e o Vite removem os tipos sem verificá-los, então quem verifica é o `npm run typecheck`.
 
-Antes de cada commit, rode `npm run lint && npm run format:check && npm run typecheck` no lado que mudou (no backend, também `npm test`). Commits pequenos, um incremento que funciona por vez.
+Antes de cada commit, rode `npm run lint && npm run format:check && npm run typecheck && npm test` no lado que mudou. Commits pequenos, um incremento que funciona por vez.
 
 ## 11. Variáveis de ambiente e deploy
 

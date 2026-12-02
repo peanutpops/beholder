@@ -6,8 +6,8 @@ import {
   findCampaignDetailsById,
   insertCampaign,
 } from '../repositories/campaign.repository.js';
+import { CampaignNotFoundError } from '../errors/campaign-not-found-error.js';
 import {
-  CampaignNotFoundError,
   createCampaign,
   deleteCampaign,
   getCampaignDetails,

@@ -1,3 +1,4 @@
+import { CampaignNotFoundError } from '../errors/campaign-not-found-error.js';
 import { MonsterNotFoundError } from '../errors/monster-not-found-error.js';
 import { findCampaignById } from '../repositories/campaign.repository.js';
 import {
@@ -6,7 +7,6 @@ import {
   type Monster,
   type MonsterInput,
 } from '../repositories/monster.repository.js';
-import { CampaignNotFoundError } from './campaign.service.js';
 
 // O molde pertence a uma campanha (isolamento da ADR-007), então ela precisa existir antes.
 export async function createMonster(

@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { campaignIdParamSchema } from '../schemas/campaign-id-param.schema.js';
-import { idParamSchema } from '../schemas/id-param.schema.js';
+import { monsterIdParamSchema } from '../schemas/monster-id-param.schema.js';
 import { createMonster, updateMonster } from '../services/monster.service.js';
 import { upsertMonsterSchema } from './monster.schema.js';
 
@@ -17,7 +17,7 @@ export async function handleCreateMonster(req: Request, res: Response): Promise<
 }
 
 export async function handleUpdateMonster(req: Request, res: Response): Promise<void> {
-  const { id } = idParamSchema.parse(req.params);
+  const { id } = monsterIdParamSchema.parse(req.params);
   // Sem corpo, o Express 5 deixa `req.body` indefinido; o objeto vazio faz o Zod apontar cada campo faltante.
   const monsterInput = upsertMonsterSchema.parse(req.body ?? {});
 

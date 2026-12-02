@@ -1,3 +1,4 @@
+import type { Monster } from './monster.repository.js';
 import { prisma } from './prisma-client.js';
 
 export interface CampaignSummary {
@@ -52,17 +53,6 @@ export interface NoteDetails {
   createdAt: Date;
 }
 
-// `actions` é jsonb: o formato de cada ação é validado na escrita (contrato, seção 6), não na leitura.
-export interface MonsterDetails {
-  id: string;
-  name: string;
-  ac: number;
-  maxHp: number;
-  speed: string;
-  initiativeBonus: number;
-  actions: unknown;
-}
-
 // Estatísticas anuláveis porque PJs (`type = 'pc'`) só exigem nome e iniciativa (HU04).
 export interface CombatantDetails {
   id: string;
@@ -94,7 +84,8 @@ export interface CampaignDetails {
   name: string;
   system: string;
   notes: NoteDetails[];
-  monsters: MonsterDetails[];
+  // Mesmo formato da resposta do POST /campaigns/:id/monsters (contrato, seção 2).
+  monsters: Monster[];
   encounters: EncounterDetails[];
 }
 

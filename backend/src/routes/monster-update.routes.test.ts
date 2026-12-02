@@ -121,7 +121,7 @@ describe('PUT /api/v1/monsters/:id (validação de id e campos obrigatórios)', 
       error: {
         code: 'VALIDATION_ERROR',
         message: 'Dados inválidos.',
-        details: [{ field: 'id', message: expect.any(String) }],
+        details: [{ field: 'id', message: 'ID do monstro inválido.' }],
       },
     });
     expect(updateMonsterByIdMock).not.toHaveBeenCalled();

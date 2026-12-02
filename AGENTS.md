@@ -98,10 +98,11 @@ Verificados pelo ESLint (`backend/eslint.config.js` e `frontend/eslint.config.js
 
 - Toda regra de `services/` e do domínio do frontend tem teste unitário (Vitest).
 - Todo endpoint tem teste de integração (Vitest + Supertest), cobrindo sucesso e os erros do contrato.
+- O que depende do banco (cascatas, `SET NULL`, ordenação, transações, `position`, índice de encontro ativo) é testado contra o PostgreSQL local do `backend/compose.yaml`, em `<recurso>-<ação>.db.test.ts`, ao lado do `.routes.test.ts`. Esses testes começam com `beforeEach(resetDatabase)` e criam os dados pela própria API (`src/test-setup/database.ts`).
+- Os testes nunca usam o Neon: o `vitest.config.ts` lê `TEST_DATABASE_URL`, recusa qualquer host que não seja local e aplica as migrations antes de rodar.
 - Use dados fictícios; nunca dados pessoais reais.
 - Testes ficam ao lado do arquivo testado (`campaign.service.test.ts`). Testes de integração ficam em um arquivo por endpoint, `<recurso>-<ação>.routes.test.ts` (ex.: `campaign-create.routes.test.ts`), com um `vi.mock` que simula só as funções de repositório usadas por aquele endpoint (um `vi.mock` por repositório, quando o service usa mais de um). Dados de exemplo usados por mais de um arquivo de teste ficam em `src/test-fixtures/`.
 - O ESLint conta o callback de cada `describe` como função (limite de 50 linhas): separe os cenários em vários `describe` (ex.: sucesso, 400, 404/500).
-- Enquanto não houver banco de teste (Etapa 4), o repositório é simulado com `vi.mock`. Uma regra que depende da consulta (ex.: ordenação) pode ter um teste de repositório com o Prisma simulado, a ser trocado por um teste com banco real depois da Etapa 4.
 
 ## 9. Segurança
 
@@ -114,10 +115,11 @@ Verificados pelo ESLint (`backend/eslint.config.js` e `frontend/eslint.config.js
 Dentro de `backend/`:
 
 ```bash
+docker compose up -d # sobe o PostgreSQL dos testes (compose.yaml); precisa estar no ar para o npm test
 npm install          # também roda `prisma generate` (postinstall)
 npm run dev          # tsx em modo watch; lê backend/.env se existir
 npm start            # o que o Render executa
-npm test             # Vitest (unitários e integração)
+npm test             # Vitest (unitários e integração, com o banco de TEST_DATABASE_URL)
 ```
 
 Dentro de `frontend/`:
@@ -145,6 +147,7 @@ Antes de cada commit, rode `npm run lint && npm run format:check && npm run type
 | Variável | Onde | Valor |
 | :--- | :--- | :--- |
 | `DATABASE_URL` | Backend / Render | String do Neon, com `?sslmode=require` |
+| `TEST_DATABASE_URL` | Backend local (`.env`) | Banco do `compose.yaml` (`localhost:5433`). Só para `npm test`; precisa ser local |
 | `CORS_ORIGIN` | Backend / Render | Origens liberadas, separadas por vírgula. Sem ela, qualquer origem é aceita |
 | `PORT` | Backend / Render | Definida automaticamente pelo Render |
 | `VITE_API_URL` | Frontend / Vercel | URL da API no Render, sem barra no final |

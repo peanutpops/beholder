@@ -14,7 +14,7 @@ import EncountersPage from './EncountersPage';
 
 const saveEncounterMock = vi.fn<(newEncounterInput: NewEncounterInput) => Promise<void>>();
 const addMonstersMock =
-  vi.fn<(encounterId: string, monsters: EncounterMonsterInput[]) => Promise<void>>();
+  vi.fn<(encounterId: string, monsterEntry: EncounterMonsterInput) => Promise<void>>();
 const loadEncounterMock = vi.fn<(encounter: Encounter) => Promise<void>>();
 const removeEncounterMock = vi.fn<(encounterId: string) => Promise<void>>();
 const confirmMock = vi.fn<(message?: string) => boolean>();
@@ -115,9 +115,10 @@ describe('EncountersPage: encontro salvo', () => {
     await user.type(savedEncounterRegion().getByRole('searchbox'), 'Lobo');
     await user.click(savedEncounterRegion().getByRole('button', { name: 'Adicionar' }));
 
-    expect(addMonstersMock).toHaveBeenCalledWith(savedEncounterFixture.id, [
-      { monsterId: wolfFixture.id, quantity: 1 },
-    ]);
+    expect(addMonstersMock).toHaveBeenCalledWith(savedEncounterFixture.id, {
+      monsterId: wolfFixture.id,
+      quantity: 1,
+    });
     expect(await screen.findByText('Monstros adicionados a Emboscada.')).toBeInTheDocument();
   });
 

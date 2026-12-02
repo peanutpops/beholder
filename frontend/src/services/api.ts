@@ -92,14 +92,15 @@ export function createEncounter(
   });
 }
 
-// O servidor copia os moldes para o encontro (snapshot, ADR-003) e continua a numeração dos nomes.
+// O servidor copia o molde para o encontro (snapshot, ADR-003) e continua a numeração dos nomes.
+// O corpo é um único item `{ monsterId, quantity }` (contrato, seção 5), não uma lista.
 export function addEncounterMonsters(
   encounterId: string,
-  monsters: EncounterMonsterInput[],
+  monsterEntry: EncounterMonsterInput,
 ): Promise<Encounter> {
   return request(`/encounters/${encounterId}/monsters`, {
     method: 'POST',
-    body: JSON.stringify({ monsters }),
+    body: JSON.stringify(monsterEntry),
   });
 }
 

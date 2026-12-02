@@ -60,7 +60,7 @@ export default function EncountersPage({ onOpenCombat }: EncountersPageProps) {
 
   function handleAddMonster(encounter: Encounter, entry: EncounterMonsterInput) {
     return runAction(
-      () => addMonsters(encounter.id, [entry]),
+      () => addMonsters(encounter.id, entry),
       `Monstros adicionados a ${encounter.name}.`,
     );
   }

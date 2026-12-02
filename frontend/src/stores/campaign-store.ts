@@ -27,7 +27,7 @@ interface CampaignState {
   saveMonster: (monsterInput: MonsterInput, monsterId?: string) => Promise<void>;
   removeMonster: (monsterId: string) => Promise<void>;
   saveEncounter: (newEncounterInput: NewEncounterInput) => Promise<void>;
-  addMonsters: (encounterId: string, monsters: EncounterMonsterInput[]) => Promise<void>;
+  addMonsters: (encounterId: string, monsterEntry: EncounterMonsterInput) => Promise<void>;
   loadEncounter: (encounter: Encounter) => Promise<void>;
   removeEncounter: (encounterId: string) => Promise<void>;
 }
@@ -46,8 +46,8 @@ function createEncounterActions(get: () => CampaignState): EncounterActions {
       await createEncounter(get().campaign!.id, newEncounterInput);
       await get().reloadCampaign();
     },
-    addMonsters: async (encounterId, monsters) => {
-      await addEncounterMonsters(encounterId, monsters);
+    addMonsters: async (encounterId, monsterEntry) => {
+      await addEncounterMonsters(encounterId, monsterEntry);
       await get().reloadCampaign();
     },
     // Carregar = PUT com isActive: true. O corpo leva a lista completa de `combatants`, senão o

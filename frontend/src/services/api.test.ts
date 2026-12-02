@@ -124,12 +124,12 @@ describe('encontros: criar, adicionar monstros e excluir', () => {
   it('adiciona monstros com POST /encounters/:id/monsters', async () => {
     fetchMock.mockResolvedValue(jsonResponse(201, savedEncounterFixture));
 
-    await addEncounterMonsters(savedEncounterFixture.id, monsters);
+    await addEncounterMonsters(savedEncounterFixture.id, monsters[0]);
 
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toMatch(new RegExp(`/api/v1/encounters/${savedEncounterFixture.id}/monsters$`));
     expect(init?.method).toBe('POST');
-    expect(JSON.parse(init?.body as string)).toEqual({ monsters });
+    expect(JSON.parse(init?.body as string)).toEqual(monsters[0]);
   });
 
   it('exclui com DELETE /encounters/:id e devolve undefined no 204', async () => {

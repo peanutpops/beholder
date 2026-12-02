@@ -181,9 +181,9 @@ describe('saveEncounter e addMonsters', () => {
   });
 
   it('addMonsters adiciona ao encontro existente e recarrega', async () => {
-    await useCampaignStore.getState().addMonsters(savedEncounterFixture.id, monsters);
+    await useCampaignStore.getState().addMonsters(savedEncounterFixture.id, monsters[0]);
 
-    expect(addEncounterMonsters).toHaveBeenCalledWith(savedEncounterFixture.id, monsters);
+    expect(addEncounterMonsters).toHaveBeenCalledWith(savedEncounterFixture.id, monsters[0]);
     expect(fetchCampaign).toHaveBeenCalled();
   });
 
@@ -200,7 +200,7 @@ describe('saveEncounter e addMonsters', () => {
     vi.mocked(addEncounterMonsters).mockRejectedValue(new Error('Monstro não encontrado.'));
 
     await expect(
-      useCampaignStore.getState().addMonsters(savedEncounterFixture.id, monsters),
+      useCampaignStore.getState().addMonsters(savedEncounterFixture.id, monsters[0]),
     ).rejects.toThrow('Monstro não encontrado.');
     expect(fetchCampaign).not.toHaveBeenCalled();
   });

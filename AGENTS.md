@@ -39,6 +39,7 @@ Decisões que atravessam vários arquivos:
 - `backend/prisma/schema.prisma` espelha a seção 5.1 da modelagem; ainda não há migrations nem seeds (Etapa 4).
 - `frontend/` é o esqueleto da Etapa 2: React + Vite com uma única página, `src/pages/Health.tsx`, que chama a API por `src/services/api.ts` e mostra "API OK · Banco OK". Ainda não há Zustand, roteamento nem testes. O `vercel.json` da raiz não é usado, porque a Vercel aponta para `frontend/`.
 - O Prisma está fixo na **versão 6** (`prisma-client-js`, `url` no datasource). O TypeScript está em `^5` porque o `typescript-eslint` não suporta o TypeScript 7.
+- Os dois lados têm `tsconfig.json` em modo `strict`, só para checagem de tipos (`noEmit`): o `tsx` e o Vite removem os tipos sem verificá-los, então quem verifica é o `npm run typecheck`. O `@types/node` do backend está fixo na versão 22, a mesma do `engines`.
 
 ## 4. Camadas
 
@@ -137,9 +138,10 @@ Nos dois:
 ```bash
 npm run lint         # ESLint com os limites da seção 6
 npm run format:check # confere a formatação do Prettier em src (npm run format corrige)
+npm run typecheck    # tsc --noEmit: checagem de tipos em modo strict
 ```
 
-Antes de cada commit, rode `npm run lint && npm run format:check` no lado que mudou (no backend, também `npm test`). Commits pequenos, um incremento que funciona por vez.
+Antes de cada commit, rode `npm run lint && npm run format:check && npm run typecheck` no lado que mudou (no backend, também `npm test`). Commits pequenos, um incremento que funciona por vez.
 
 ## 12. Variáveis de ambiente e deploy
 

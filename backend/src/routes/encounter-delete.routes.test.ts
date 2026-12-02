@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../app.js';
 import { deleteEncounterById, findEncounterById } from '../repositories/encounter.repository.js';
 
-// Ainda não há banco de teste (Etapa 4), então a rota é testada de ponta a ponta com o
-// repositório simulado: routes → controller → service → middleware de erro.
+// Repositório simulado: testes rápidos de validação e erros pelas camadas (routes → controller →
+// service → middleware de erro). O que depende do banco real fica nos arquivos `*.db.test.ts`.
 vi.mock('../repositories/encounter.repository.js', () => ({
   findEncounterById: vi.fn(),
   deleteEncounterById: vi.fn(),

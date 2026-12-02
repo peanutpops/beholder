@@ -1,10 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  activeEncounterFixture,
   campaignFixture,
   goblinFixture,
   goblinInputFixture,
 } from '../test-fixtures/campaign.fixture';
-import { ApiError, createMonster, deleteMonster, fetchCampaign, updateMonster } from './api';
+import {
+  ApiError,
+  createMonster,
+  deleteMonster,
+  fetchCampaign,
+  updateEncounter,
+  updateMonster,
+} from './api';
 
 const fetchMock = vi.fn<typeof fetch>();
 vi.stubGlobal('fetch', fetchMock);
@@ -60,6 +68,37 @@ describe('request: sucesso', () => {
 
     await expect(deleteMonster(goblinFixture.id)).resolves.toBeUndefined();
     expect(fetchMock.mock.calls[0][1]?.method).toBe('DELETE');
+  });
+});
+
+describe('updateEncounter', () => {
+  const { id: encounterId, ...encounterInput } = activeEncounterFixture;
+
+  it('envia o estado completo com PUT /encounters/:id e devolve o encontro salvo', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, activeEncounterFixture));
+
+    await expect(updateEncounter(encounterId, encounterInput)).resolves.toEqual(
+      activeEncounterFixture,
+    );
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(new RegExp(`/api/v1/encounters/${encounterId}$`));
+    expect(init?.method).toBe('PUT');
+    expect(JSON.parse(init?.body as string)).toEqual(encounterInput);
+  });
+
+  it('transforma o 409 em ApiError com a mensagem do contrato', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(409, {
+        error: {
+          code: 'ACTIVE_ENCOUNTER_CONFLICT',
+          message: 'Já existe um encontro ativo nesta campanha.',
+        },
+      }),
+    );
+
+    const updating = updateEncounter(encounterId, encounterInput);
+    await expect(updating).rejects.toBeInstanceOf(ApiError);
+    await expect(updating).rejects.toThrow('Já existe um encontro ativo nesta campanha.');
   });
 });
 

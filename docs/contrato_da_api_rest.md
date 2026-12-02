@@ -56,6 +56,15 @@ Para cumprir a meta de carregamento em $<1,5\text{s}$ e simplificar a sincroniza
 | `GET` | `/campaigns` | Lista campanhas existentes (HU01). | — | **200 OK:** `[{ "id", "name", "system", "updatedAt" }]` (lista vazia se não houver campanhas) | — |
 | `POST` | `/campaigns` | Cria nova campanha (HU01). | `{ "name", "system" }` | **201 Created:** `{ "id", "name", "system" }` | **400** `VALIDATION_ERROR` |
 | `GET` | `/campaigns/:id` | **Carga completa** da campanha (Notas, Bestiário, Encontros e Combate Ativo). | — | **200 OK:** `{ "id", "name", "system", "notes": [...], "monsters": [...], "encounters": [...] }` | **400** `VALIDATION_ERROR` (id inválido), **404** `NOT_FOUND` |
+
+Formato e ordem das listas do `GET /campaigns/:id`:
+
+| Lista | Cada item | Ordem |
+| :--- | :--- | :--- |
+| `notes` | `{ "id", "title", "content", "createdAt" }` (mesmo formato da resposta do `POST /campaigns/:id/notes`) | `createdAt` decrescente (nota mais recente primeiro) |
+| `monsters` | `{ "id", "name", "ac", "maxHp", "speed", "initiativeBonus", "actions" }` (mesmo formato da resposta do `POST /campaigns/:id/monsters`) | `name` em ordem alfabética |
+| `encounters` | `{ "id", "name", "round", "turnIndex", "isActive", "combatants": [...] }`, com o Objeto Combatente da seção 5 | `createdAt` crescente (ordem de criação) |
+| `encounters[].combatants` | Objeto Combatente (seção 5) | `position` crescente (ordem de iniciativa; `turnIndex` aponta para uma posição desta lista) |
 | `DELETE` | `/campaigns/:id` | Remove uma campanha e seus dados em cascata. | — | **204 No Content** | **400** `VALIDATION_ERROR` (id inválido), **404** `NOT_FOUND` |
 
 ---

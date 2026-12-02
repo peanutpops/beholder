@@ -28,13 +28,14 @@ Decisões que atravessam vários arquivos:
 - **Snapshot no servidor** (ADR-003): instâncias de monstro só nascem em `POST /campaigns/:id/encounters` e `POST /encounters/:id/monsters`, copiando as estatísticas do molde para `combatants`. `template_id` usa `ON DELETE SET NULL`. PJs são combatentes com `type = 'pc'` e estatísticas anuláveis.
 - **Um encontro ativo por campanha**, garantido por um índice único parcial escrito em SQL na migration (o Prisma não o representa) → a API responde `409 ACTIVE_ENCOUNTER_CONFLICT`. Confira se migrations futuras do `prisma migrate dev` não apagam esse índice.
 - `GET /health` fica na raiz, fora de `/api/v1`, e executa `SELECT 1` (200 ok, 503 se o banco não responde).
+- Verificações "existe e depois grava" (ex.: conferir a campanha antes de criar o monstro) não são atômicas. Se o registro for apagado entre as duas consultas, a resposta é `500` em vez de `404`; com um mestre só (ADR-007), isso é aceito.
 
 ## 3. Estado atual
 
 > Atualize esta seção ao concluir cada etapa. Informação velha aqui leva a IA a decisões erradas.
 
 - `backend/` está dividido nas camadas da seção 4. `src/server.ts` só sobe o servidor; `src/app.ts` monta o Express (CORS via `CORS_ORIGIN`, `express.json()`, `/health`, rotas e middleware de erros).
-- Endpoints prontos: `GET /campaigns`, `POST /campaigns`, `GET /campaigns/:id`, `DELETE /campaigns/:id` e `DELETE /notes/:id`. A validação usa **Zod 4**.
+- Endpoints prontos: `GET /campaigns`, `POST /campaigns`, `GET /campaigns/:id`, `DELETE /campaigns/:id`, `POST /campaigns/:id/monsters`, `PUT /notes/:id`, `DELETE /notes/:id` e `PUT /monsters/:id`. A validação usa **Zod 4**.
 - Testes com Vitest + Supertest (`npm test`). Como ainda não há banco, os testes simulam o repositório com `vi.mock` (ver seção 9).
 - `backend/prisma/schema.prisma` espelha a seção 5.1 da modelagem; ainda não há migrations nem seeds (Etapa 4).
 - `frontend/` é o esqueleto da Etapa 2: React + Vite com uma única página, `src/pages/Health.tsx`, que chama a API por `src/services/api.ts` e mostra "API OK · Banco OK". Ainda não há Zustand, roteamento nem testes. O `vercel.json` da raiz não é usado, porque a Vercel aponta para `frontend/`.
@@ -52,11 +53,14 @@ Decisões que atravessam vários arquivos:
 | `services/` | Regras de negócio (snapshot, numeração "Goblin 1, 2", um encontro ativo) | Conhecer Express (`req`, `res`) ou Prisma |
 | `repositories/` | Único lugar com Prisma e SQL | Regra de negócio |
 
+Rotas `/campaigns/:id/<filho>` (ex.: `POST /campaigns/:id/monsters`) são registradas em `campaign.routes.ts`, mas apontam para o controller do filho (`monster.controller.ts`). Rotas `/<filho>/:id` ficam no router do filho (`monster.routes.ts`).
+
 Pastas de apoio do backend:
 
 - `middlewares/error-handler.ts`: o único ponto que converte erros em resposta HTTP (seção 7).
-- `errors/`: erros de domínio. Erros de "recurso inexistente" estendem `NotFoundError`, que o middleware converte em `404`.
-- `schemas/`: schemas Zod usados por mais de um controller (ex.: `idParamSchema`). Schemas de um só recurso ficam em `controllers/<recurso>.schema.ts`.
+- `errors/`: erros de domínio, um por arquivo (`campaign-not-found-error.ts`), nunca dentro de um service. Erros de "recurso inexistente" estendem `NotFoundError`, que o middleware converte em `404`.
+- `schemas/`: schemas Zod usados por mais de um controller. Cada recurso tem o seu schema de `:id`, `schemas/<recurso>-id-param.schema.ts`, com a mensagem do contrato (ex.: `campaignIdParamSchema`, "ID da campanha inválido."). Schemas de um só recurso ficam em `controllers/<recurso>.schema.ts`.
+- Tipos de resposta usados por mais de um repositório (ex.: o formato do monstro) são definidos uma vez só, no repositório do recurso.
 
 **Frontend** (`frontend/src`):
 
@@ -105,7 +109,8 @@ Verificados pelo ESLint (`backend/eslint.config.js` e `frontend/eslint.config.js
 - Toda regra de `services/` e do domínio do frontend tem teste unitário (Vitest).
 - Todo endpoint tem teste de integração (Vitest + Supertest), cobrindo sucesso e os erros do contrato.
 - Use dados fictícios; nunca dados pessoais reais.
-- Testes ficam ao lado do arquivo testado (`campaign.service.test.ts`). Testes de integração ficam em um arquivo por endpoint, `<recurso>-<ação>.routes.test.ts` (ex.: `campaign-create.routes.test.ts`), com um `vi.mock` que simula só as funções de repositório usadas por aquele endpoint. Dados de exemplo usados por mais de um arquivo de teste ficam em `src/test-fixtures/`.
+- Testes ficam ao lado do arquivo testado (`campaign.service.test.ts`). Testes de integração ficam em um arquivo por endpoint, `<recurso>-<ação>.routes.test.ts` (ex.: `campaign-create.routes.test.ts`), com um `vi.mock` que simula só as funções de repositório usadas por aquele endpoint (um `vi.mock` por repositório, quando o service usa mais de um). Dados de exemplo usados por mais de um arquivo de teste ficam em `src/test-fixtures/`.
+- O ESLint conta o callback de cada `describe` como função (limite de 50 linhas): separe os cenários em vários `describe` (ex.: sucesso, 400, 404/500).
 - Enquanto não houver banco de teste (Etapa 4), o repositório é simulado com `vi.mock`. Uma regra que depende da consulta (ex.: ordenação) pode ter um teste de repositório com o Prisma simulado, a ser trocado por um teste com banco real depois da Etapa 4.
 
 ## 10. Segurança

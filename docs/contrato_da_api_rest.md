@@ -25,7 +25,9 @@ Com base nos requisitos, nas histórias de usuário do escopo do protótipo (**H
     }
   }
   ```
-  Mensagens usadas em `details`: "Campo obrigatório." (ausente, vazio ou só espaços), "Deve ser um texto." (tipo errado), "Deve ter no máximo N caracteres." (acima do limite) e "ID da campanha inválido." (`:id` fora do formato UUID).
+  Mensagens usadas em `details`: "Campo obrigatório." (ausente, vazio ou só espaços), "Deve ser um texto." (tipo errado), "Deve ser um número inteiro." (tipo errado ou número com casas decimais), "Deve ser uma lista.", "Deve ser um objeto.", "Deve ter no máximo N caracteres." (acima do limite), "Deve ser no mínimo N." e "Deve ser no máximo N." (fora da faixa numérica) e "Deve seguir o padrão XdY+Z (ex.: 1d6+2)." (fórmula de dano).
+* **`field` em listas:** um erro dentro de uma lista traz o caminho completo, com o índice começando em 0 (ex.: `actions.1.name` é o `name` da segunda ação).
+* **`:id` da rota:** fora do formato UUID, o `details` traz `{ "field": "id", "message": ... }` com a mensagem do recurso: "ID da campanha inválido.", "ID da nota inválido.", "ID do monstro inválido." ou "ID do encontro inválido.". O `:id` é validado antes do corpo: se os dois estiverem inválidos, a resposta só aponta o `:id`.
 
 ### Catálogo de Erros
 
@@ -140,12 +142,12 @@ As regras abaixo são implementadas com Zod no backend (ADR-006). O frontend pod
 | Campanha | `system` | Texto obrigatório, 1 a 50 caracteres (ex.: "D&D 5e"). Espaços no início e no fim são removidos antes da validação, então um texto só com espaços é recusado. |
 | Nota | `title` | Texto obrigatório, 1 a 150 caracteres. |
 | Nota | `content` | Texto obrigatório, até 10.000 caracteres. |
-| Monstro | `name` | Texto obrigatório, 1 a 100 caracteres. |
+| Monstro | `name` | Texto obrigatório, 1 a 100 caracteres. Espaços no início e no fim são removidos antes da validação, então um texto só com espaços é recusado. |
 | Monstro | `ac` | Inteiro obrigatório, de 0 a 50. |
-| Monstro | `maxHp` | Inteiro obrigatório, maior ou igual a 1. |
-| Monstro | `speed` | Texto obrigatório, até 50 caracteres (ex.: "9 m, voo 18 m"). |
+| Monstro | `maxHp` | Inteiro obrigatório, de 1 a 10.000. |
+| Monstro | `speed` | Texto obrigatório, 1 a 50 caracteres (ex.: "9 m, voo 18 m"). Espaços no início e no fim são removidos antes da validação, então um texto só com espaços é recusado. |
 | Monstro | `initiativeBonus` | Inteiro obrigatório, de -10 a 20. |
-| Monstro | `actions` | Lista (pode ser vazia). Cada ação exige `name` (1 a 100 caracteres); `attackBonus` é inteiro opcional; `damageFormula` é opcional e, se enviada, segue o padrão `XdY+Z` (ex.: `1d6+2`); `description` é texto opcional. |
+| Monstro | `actions` | Lista obrigatória (pode ser vazia). Cada ação exige `name` (1 a 100 caracteres, com espaços das pontas removidos). Os demais campos são opcionais e, sem valor, devem ser omitidos (`null` é recusado): `attackBonus` é inteiro de -10 a 30; `damageFormula` segue o padrão `XdY`, `XdY+Z` ou `XdY-Z`, com X e Y ≥ 1, `d` minúsculo e sem espaços internos (ex.: `1d6`, `1d6+2`, `1d4-1`; regex `^[1-9]\d*d[1-9]\d*([+-]\d+)?$`, aplicada depois de remover os espaços das pontas, então `""` é recusado); `description` é texto de até 1.000 caracteres (pode ser vazio). |
 | Encontro | `name` | Texto obrigatório, 1 a 100 caracteres. |
 | Encontro | `monsters` | Lista com pelo menos 1 item no `POST /campaigns/:id/encounters`. |
 | Encontro | `quantity` | Inteiro de 1 a 20. |
@@ -157,7 +159,7 @@ As regras abaixo são implementadas com Zod no backend (ADR-006). O frontend pod
 | Combatente | `name` | Texto obrigatório, 1 a 100 caracteres. |
 | Combatente | `initiative` | Inteiro ou `null` (ainda não rolada/informada). |
 | Combatente | `initiativeBonus`, `ac` | Inteiros, mesmas faixas do monstro. Obrigatórios para `type: "monster"`; opcionais (`null`) para `type: "pc"`. |
-| Combatente | `maxHp` | Inteiro maior ou igual a 1. Obrigatório para `monster`; opcional para `pc`. |
+| Combatente | `maxHp` | Inteiro de 1 a 10.000. Obrigatório para `monster`; opcional para `pc`. |
 | Combatente | `currentHp` | Inteiro (pode ser negativo ou zero: $PV \le 0$ indica inconsciência). Obrigatório para `monster`; opcional para `pc`. |
 | Combatente | `tempHp` | Inteiro maior ou igual a 0 (padrão `0`). |
 | Combatente | `speed` | Texto até 50 caracteres. Obrigatório para `monster`; opcional para `pc`. |

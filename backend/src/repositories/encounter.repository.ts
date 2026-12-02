@@ -37,3 +37,45 @@ export async function insertEncounter(
     },
   });
 }
+
+export interface EncounterCombatantNames {
+  campaignId: string;
+  combatants: { name: string }[];
+}
+
+export async function findEncounterCombatantNames(
+  id: string,
+): Promise<EncounterCombatantNames | null> {
+  return prisma.encounter.findUnique({
+    where: { id },
+    select: { campaignId: true, combatants: { select: { name: true } } },
+  });
+}
+
+// O create aninhado dentro do update grava todos os combatentes novos em uma única transação
+// e devolve o encontro inteiro, que é a resposta do POST /encounters/:id/monsters.
+export async function insertEncounterCombatants(
+  encounterId: string,
+  combatantsInput: { firstPosition: number; combatants: NewCombatant[] },
+): Promise<EncounterDetails> {
+  return prisma.encounter.update({
+    where: { id: encounterId },
+    data: {
+      combatants: {
+        create: combatantsInput.combatants.map((combatant, index) => ({
+          ...combatant,
+          actions: combatant.actions as Prisma.InputJsonValue,
+          position: combatantsInput.firstPosition + index,
+        })),
+      },
+    },
+    select: {
+      id: true,
+      name: true,
+      round: true,
+      turnIndex: true,
+      isActive: true,
+      combatants: { select: combatantDetailsSelect, orderBy: { position: 'asc' } },
+    },
+  });
+}

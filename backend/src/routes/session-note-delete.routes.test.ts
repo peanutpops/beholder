@@ -48,7 +48,7 @@ describe('DELETE /api/v1/notes/:id (id inválido e erro inesperado)', () => {
       error: {
         code: 'VALIDATION_ERROR',
         message: 'Dados inválidos.',
-        details: [{ field: 'id', message: expect.any(String) }],
+        details: [{ field: 'id', message: 'ID da nota inválido.' }],
       },
     });
     expect(deleteSessionNoteByIdMock).not.toHaveBeenCalled();

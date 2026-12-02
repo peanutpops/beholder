@@ -17,6 +17,7 @@ export interface MonsterInput {
   actions: MonsterActionInput[];
 }
 
+// `actions` é jsonb: o formato de cada ação é validado na escrita (contrato, seção 6), não na leitura.
 export interface Monster {
   id: string;
   name: string;

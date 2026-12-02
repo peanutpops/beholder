@@ -1,4 +1,4 @@
-import { NotFoundError } from '../errors/not-found-error.js';
+import { CampaignNotFoundError } from '../errors/campaign-not-found-error.js';
 import {
   deleteCampaignById,
   findAllCampaigns,
@@ -10,12 +10,6 @@ import {
   type CreatedCampaign,
   type NewCampaign,
 } from '../repositories/campaign.repository.js';
-
-export class CampaignNotFoundError extends NotFoundError {
-  constructor() {
-    super('Campanha não encontrada.');
-  }
-}
 
 export async function listCampaigns(): Promise<CampaignSummary[]> {
   return findAllCampaigns();

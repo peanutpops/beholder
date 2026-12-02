@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CampaignNotFoundError } from '../errors/campaign-not-found-error.js';
 import { MonsterNotFoundError } from '../errors/monster-not-found-error.js';
 import { findCampaignById } from '../repositories/campaign.repository.js';
 import {
@@ -11,7 +12,6 @@ import {
   goblinFixture,
   goblinInputFixture,
 } from '../test-fixtures/monster.fixture.js';
-import { CampaignNotFoundError } from './campaign.service.js';
 import { createMonster, updateMonster } from './monster.service.js';
 
 vi.mock('../repositories/campaign.repository.js', () => ({

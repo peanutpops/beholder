@@ -35,7 +35,7 @@ Decisões que atravessam vários arquivos:
 > Atualize esta seção ao concluir cada etapa. Informação velha aqui leva a IA a decisões erradas.
 
 - `backend/` está dividido nas camadas da seção 4. `src/server.ts` só sobe o servidor; `src/app.ts` monta o Express (CORS via `CORS_ORIGIN`, `express.json()`, `/health`, rotas e middleware de erros).
-- Endpoints prontos: `GET /campaigns`, `POST /campaigns`, `GET /campaigns/:id`, `DELETE /campaigns/:id`, `POST /campaigns/:id/notes`, `POST /campaigns/:id/monsters`, `POST /campaigns/:id/encounters`, `PUT /notes/:id`, `DELETE /notes/:id`, `PUT /monsters/:id` e `DELETE /monsters/:id`. A validação usa **Zod 4**.
+- Endpoints prontos: `GET /campaigns`, `POST /campaigns`, `GET /campaigns/:id`, `DELETE /campaigns/:id`, `POST /campaigns/:id/notes`, `POST /campaigns/:id/monsters`, `POST /campaigns/:id/encounters`, `PUT /notes/:id`, `DELETE /notes/:id`, `PUT /monsters/:id`, `DELETE /monsters/:id` e `POST /encounters/:id/monsters`. A validação usa **Zod 4**.
 - Testes com Vitest + Supertest (`npm test`). Como ainda não há banco, os testes simulam o repositório com `vi.mock` (ver seção 9).
 - `backend/prisma/schema.prisma` espelha a seção 5.1 da modelagem; ainda não há migrations nem seeds (Etapa 4).
 - `frontend/` é o esqueleto da Etapa 2: React + Vite com uma única página, `src/pages/Health.tsx`, que chama a API por `src/services/api.ts` e mostra "API OK · Banco OK". Ainda não há Zustand, roteamento nem testes. O `vercel.json` da raiz não é usado, porque a Vercel aponta para `frontend/`.

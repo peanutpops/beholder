@@ -1,11 +1,12 @@
 import Button from './Button';
 
-type StatusKind = 'loading' | 'error' | 'empty';
+type StatusKind = 'loading' | 'error' | 'empty' | 'success';
 
 const KIND_CLASSES: Record<StatusKind, string> = {
   loading: 'text-violet-200',
   error: 'border border-beholder-pink bg-beholder-pink/10 text-violet-50',
   empty: 'text-violet-300 italic',
+  success: 'border border-beholder-purple bg-beholder-purple/20 text-violet-50',
 };
 
 interface StatusMessageProps {

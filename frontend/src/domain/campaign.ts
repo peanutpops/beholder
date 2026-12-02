@@ -31,6 +31,17 @@ export interface Monster {
   actions: MonsterAction[];
 }
 
+// Corpo do POST /campaigns/:id/monsters e do PUT /monsters/:id. Números vazios no formulário
+// ficam undefined (omitidos no JSON) para a API responder "Campo obrigatório." no campo certo.
+export interface MonsterInput {
+  name: string;
+  ac?: number;
+  maxHp?: number;
+  speed: string;
+  initiativeBonus?: number;
+  actions: MonsterAction[];
+}
+
 // Estatísticas anuláveis porque PJs (`type = 'pc'`) só exigem nome e iniciativa (HU04).
 export interface Combatant {
   id: string;

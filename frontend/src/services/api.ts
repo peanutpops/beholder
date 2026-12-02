@@ -1,21 +1,37 @@
-import type { Campaign, CampaignSummary } from '../domain/campaign';
+import type { Campaign, CampaignSummary, Monster, MonsterInput } from '../domain/campaign';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
+// Um item de `details` do 400: `field` traz o caminho completo (ex.: `actions.1.name`).
+export interface ValidationDetail {
+  field: string;
+  message: string;
+}
+
+// Guarda os `details` para que os formulários mostrem a mensagem de cada campo.
+export class ApiError extends Error {
+  details: ValidationDetail[];
+
+  constructor(message: string, details: ValidationDetail[] = []) {
+    super(message);
+    this.details = details;
+  }
+}
+
 interface ApiErrorBody {
-  error?: { message?: string };
+  error?: { message?: string; details?: ValidationDetail[] };
 }
 
 // Toda resposta de erro da API segue { error: { code, message, details } } (contrato, Padrão de Erro).
-async function readErrorMessage(response: Response): Promise<string> {
+async function readApiError(response: Response): Promise<ApiError> {
   const fallbackMessage = `Erro inesperado (HTTP ${response.status}).`;
   try {
     const errorBody = (await response.json()) as ApiErrorBody;
-    return errorBody.error?.message ?? fallbackMessage;
+    return new ApiError(errorBody.error?.message ?? fallbackMessage, errorBody.error?.details);
   } catch (parseError) {
     // Corpo sem JSON (ex.: página de erro do Render enquanto acorda).
     console.error(parseError);
-    return fallbackMessage;
+    return new ApiError(fallbackMessage);
   }
 }
 
@@ -29,7 +45,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error('Não foi possível conectar à API.', { cause: networkError });
   }
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
+    throw await readApiError(response);
   }
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
@@ -40,6 +56,21 @@ export function fetchCampaigns(): Promise<CampaignSummary[]> {
 
 export function fetchCampaign(campaignId: string): Promise<Campaign> {
   return request(`/campaigns/${campaignId}`);
+}
+
+export function createMonster(campaignId: string, monsterInput: MonsterInput): Promise<Monster> {
+  return request(`/campaigns/${campaignId}/monsters`, {
+    method: 'POST',
+    body: JSON.stringify(monsterInput),
+  });
+}
+
+export function updateMonster(monsterId: string, monsterInput: MonsterInput): Promise<Monster> {
+  return request(`/monsters/${monsterId}`, { method: 'PUT', body: JSON.stringify(monsterInput) });
+}
+
+export function deleteMonster(monsterId: string): Promise<void> {
+  return request(`/monsters/${monsterId}`, { method: 'DELETE' });
 }
 
 export type HealthStatus = 'ok' | 'db-down';

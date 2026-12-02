@@ -27,6 +27,32 @@ export interface Monster {
   actions: unknown;
 }
 
+export async function insertMonster(
+  campaignId: string,
+  monsterInput: MonsterInput,
+): Promise<Monster> {
+  return prisma.monster.create({
+    data: {
+      campaignId,
+      name: monsterInput.name,
+      ac: monsterInput.ac,
+      maxHp: monsterInput.maxHp,
+      speed: monsterInput.speed,
+      initiativeBonus: monsterInput.initiativeBonus,
+      actions: monsterInput.actions as unknown as Prisma.InputJsonValue,
+    },
+    select: {
+      id: true,
+      name: true,
+      ac: true,
+      maxHp: true,
+      speed: true,
+      initiativeBonus: true,
+      actions: true,
+    },
+  });
+}
+
 export async function updateMonsterById(
   id: string,
   monsterInput: MonsterInput,

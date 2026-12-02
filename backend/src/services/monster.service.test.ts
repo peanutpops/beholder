@@ -1,12 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MonsterNotFoundError } from '../errors/monster-not-found-error.js';
-import { updateMonsterById, type MonsterInput } from '../repositories/monster.repository.js';
-import { updateMonster } from './monster.service.js';
+import { findCampaignById } from '../repositories/campaign.repository.js';
+import {
+  insertMonster,
+  updateMonsterById,
+  type MonsterInput,
+} from '../repositories/monster.repository.js';
+import {
+  campaignIdFixture,
+  goblinFixture,
+  goblinInputFixture,
+} from '../test-fixtures/monster.fixture.js';
+import { CampaignNotFoundError } from './campaign.service.js';
+import { createMonster, updateMonster } from './monster.service.js';
+
+vi.mock('../repositories/campaign.repository.js', () => ({
+  findCampaignById: vi.fn(),
+}));
 
 vi.mock('../repositories/monster.repository.js', () => ({
+  insertMonster: vi.fn(),
   updateMonsterById: vi.fn(),
 }));
 
+const findCampaignByIdMock = vi.mocked(findCampaignById);
+const insertMonsterMock = vi.mocked(insertMonster);
 const updateMonsterByIdMock = vi.mocked(updateMonsterById);
 const monsterId = '5a2e7c90-1d4b-4e8f-9c3a-6b7d8e9f0a12';
 
@@ -53,5 +71,41 @@ describe('updateMonster', () => {
     updateMonsterByIdMock.mockRejectedValue(new Error('conexão recusada'));
 
     await expect(updateMonster(monsterId, monsterInput)).rejects.toThrow('conexão recusada');
+  });
+});
+
+describe('createMonster', () => {
+  beforeEach(() => {
+    findCampaignByIdMock.mockReset();
+    insertMonsterMock.mockReset();
+  });
+
+  it('grava o molde na campanha e devolve o monstro criado', async () => {
+    findCampaignByIdMock.mockResolvedValue({ id: campaignIdFixture });
+    insertMonsterMock.mockResolvedValue(goblinFixture);
+
+    await expect(createMonster(campaignIdFixture, goblinInputFixture)).resolves.toEqual(
+      goblinFixture,
+    );
+    expect(findCampaignByIdMock).toHaveBeenCalledWith(campaignIdFixture);
+    expect(insertMonsterMock).toHaveBeenCalledWith(campaignIdFixture, goblinInputFixture);
+  });
+
+  it('lança CampaignNotFoundError e não grava quando a campanha não existe', async () => {
+    findCampaignByIdMock.mockResolvedValue(null);
+
+    await expect(createMonster(campaignIdFixture, goblinInputFixture)).rejects.toBeInstanceOf(
+      CampaignNotFoundError,
+    );
+    expect(insertMonsterMock).not.toHaveBeenCalled();
+  });
+
+  it('propaga o erro do repositório', async () => {
+    findCampaignByIdMock.mockResolvedValue({ id: campaignIdFixture });
+    insertMonsterMock.mockRejectedValue(new Error('conexão recusada'));
+
+    await expect(createMonster(campaignIdFixture, goblinInputFixture)).rejects.toThrow(
+      'conexão recusada',
+    );
   });
 });

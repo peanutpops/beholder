@@ -1,14 +1,24 @@
+import { ActiveEncounterConflictError } from '../errors/active-encounter-conflict-error.js';
 import { CampaignNotFoundError } from '../errors/campaign-not-found-error.js';
 import { EncounterNotFoundError } from '../errors/encounter-not-found-error.js';
+import {
+  InvalidCombatantError,
+  type InvalidCombatantDetail,
+} from '../errors/invalid-combatant-error.js';
 import { MonsterNotFoundError } from '../errors/monster-not-found-error.js';
 import { findCampaignById, type EncounterDetails } from '../repositories/campaign.repository.js';
 import {
   deleteEncounterById,
   findEncounterById,
   findEncounterCombatantNames,
+  findEncounterCombatantTypes,
+  findOtherActiveEncounter,
   insertEncounter,
   insertEncounterCombatants,
+  syncEncounter,
+  type EncounterSyncInput,
   type NewCombatant,
+  type SyncCombatant,
 } from '../repositories/encounter.repository.js';
 import { findCampaignMonstersByIds, type Monster } from '../repositories/monster.repository.js';
 
@@ -126,4 +136,56 @@ export async function deleteEncounter(id: string): Promise<void> {
   }
 
   await deleteEncounterById(id);
+}
+
+// Monstros só nascem pelos POST (snapshot, ADR-003): todo `id` enviado tem de ser de um combatente
+// deste encontro e do mesmo tipo, senão o PUT viraria um jeito de criar monstro ou de trocar PJ por
+// monstro. Um `id` repetido também é recusado, porque a mesma linha não pode ocupar duas posições.
+export function findInvalidCombatantIds(
+  combatants: SyncCombatant[],
+  existingCombatants: { id: string; type: string }[],
+): InvalidCombatantDetail[] {
+  const existingTypeById = new Map(existingCombatants.map(({ id, type }) => [id, type]));
+  const seenIds = new Set<string>();
+
+  return combatants.flatMap(({ id, type }, index) => {
+    if (id === undefined) {
+      return [];
+    }
+    const isValid = existingTypeById.get(id) === type && !seenIds.has(id);
+    seenIds.add(id);
+    return isValid
+      ? []
+      : [{ field: `combatants.${index}.id`, message: 'Combatente não encontrado neste encontro.' }];
+  });
+}
+
+export async function updateEncounter(
+  encounterId: string,
+  encounterInput: EncounterSyncInput,
+): Promise<EncounterDetails> {
+  const existingEncounter = await findEncounterCombatantTypes(encounterId);
+  if (!existingEncounter) {
+    throw new EncounterNotFoundError();
+  }
+
+  const invalidCombatants = findInvalidCombatantIds(
+    encounterInput.combatants,
+    existingEncounter.combatants,
+  );
+  if (invalidCombatants.length > 0) {
+    throw new InvalidCombatantError(invalidCombatants);
+  }
+
+  if (encounterInput.isActive) {
+    const otherActiveEncounter = await findOtherActiveEncounter(
+      existingEncounter.campaignId,
+      encounterId,
+    );
+    if (otherActiveEncounter) {
+      throw new ActiveEncounterConflictError();
+    }
+  }
+
+  return syncEncounter(encounterId, encounterInput);
 }

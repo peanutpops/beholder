@@ -1,5 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
+import { ActiveEncounterConflictError } from '../errors/active-encounter-conflict-error.js';
+import { InvalidCombatantError } from '../errors/invalid-combatant-error.js';
 import { NotFoundError } from '../errors/not-found-error.js';
 
 interface ValidationErrorDetail {
@@ -47,8 +49,20 @@ export function handleError(
     sendError(res, 400, { code: 'VALIDATION_ERROR', message: 'Dados inválidos.', details });
     return;
   }
+  if (error instanceof InvalidCombatantError) {
+    sendError(res, 400, {
+      code: 'VALIDATION_ERROR',
+      message: error.message,
+      details: error.details,
+    });
+    return;
+  }
   if (error instanceof NotFoundError) {
     sendError(res, 404, { code: 'NOT_FOUND', message: error.message });
+    return;
+  }
+  if (error instanceof ActiveEncounterConflictError) {
+    sendError(res, 409, { code: 'ACTIVE_ENCOUNTER_CONFLICT', message: error.message });
     return;
   }
   const bodyParserErrorMessage = getBodyParserErrorMessage(error);

@@ -16,6 +16,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
+  "prisma": {
+    "seed": "tsx --env-file-if-exists=.env prisma/seed.ts"
+  },
   "dependencies": {
     "@prisma/client": "^6.19.3",
     "cors": "^2.8.6",

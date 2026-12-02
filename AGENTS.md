@@ -96,12 +96,16 @@ Verificados pelo ESLint (`backend/eslint.config.js` e `frontend/eslint.config.js
 
 ## 8. Testes
 
-- Toda regra de `services/` e do domínio do frontend tem teste unitário (Vitest).
+- Toda regra de `services/` do backend tem teste unitário (Vitest).
 - Todo endpoint tem teste de integração (Vitest + Supertest), cobrindo sucesso e os erros do contrato.
 - O que depende do banco (cascatas, `SET NULL`, ordenação, transações, `position`, índice de encontro ativo) é testado contra o PostgreSQL local do `backend/compose.yaml`, em `<recurso>-<ação>.db.test.ts`, ao lado do `.routes.test.ts`. Esses testes começam com `beforeEach(resetDatabase)` e criam os dados pela própria API (`src/test-setup/database.ts`).
 - Os testes nunca usam o Neon: o `vitest.config.ts` lê `TEST_DATABASE_URL`, recusa qualquer host que não seja local e aplica as migrations antes de rodar.
 - Use dados fictícios; nunca dados pessoais reais.
 - Testes ficam ao lado do arquivo testado (`campaign.service.test.ts`). Testes de integração ficam em um arquivo por endpoint, `<recurso>-<ação>.routes.test.ts` (ex.: `campaign-create.routes.test.ts`), com um `vi.mock` que simula só as funções de repositório usadas por aquele endpoint (um `vi.mock` por repositório, quando o service usa mais de um). Dados de exemplo usados por mais de um arquivo de teste ficam em `src/test-fixtures/`.
+- **Frontend:** Vitest + Testing Library em `jsdom` (`frontend/vitest.config.ts`), sem backend nem banco. Todo domínio, serviço de API, store e componente ou página com regra de tela (formulário, erros por campo, estados de carregamento/erro/vazio, confirmação) tem teste:
+  - serviço de API: `fetch` simulado com `vi.stubGlobal`, conferindo URL, método, corpo e a conversão dos erros do contrato;
+  - store: um `vi.mock` de `services/api`, com a store zerada antes de cada teste (`useCampaignStore.getInitialState()`);
+  - componentes e páginas: as ações da store trocadas por `vi.fn()` com `useCampaignStore.setState`, e os elementos buscados pelo papel e pelo rótulo acessível (`getByRole('textbox', { name: 'Nome' })`), sem `data-testid`; assim o teste também garante os rótulos e o uso pelo teclado (`userEvent`).
 - O ESLint conta o callback de cada `describe` como função (limite de 50 linhas): separe os cenários em vários `describe` (ex.: sucesso, 400, 404/500).
 
 ## 9. Segurança
@@ -128,6 +132,7 @@ Dentro de `frontend/`:
 npm install
 npm run dev          # Vite em http://localhost:5173; lê frontend/.env se existir
 npm run build        # o que a Vercel executa (gera dist/)
+npm test             # Vitest + Testing Library em jsdom; não precisa do backend nem do banco
 ```
 
 Nos dois:
@@ -140,7 +145,7 @@ npm run typecheck    # tsc --noEmit: checagem de tipos em modo strict
 
 Os dois lados têm `tsconfig.json` em modo `strict`, só para checagem de tipos (`noEmit`): o `tsx` e o Vite removem os tipos sem verificá-los, então quem verifica é o `npm run typecheck`.
 
-Antes de cada commit, rode `npm run lint && npm run format:check && npm run typecheck` no lado que mudou (no backend, também `npm test`). Commits pequenos, um incremento que funciona por vez.
+Antes de cada commit, rode `npm run lint && npm run format:check && npm run typecheck && npm test` no lado que mudou. Commits pequenos, um incremento que funciona por vez.
 
 ## 11. Variáveis de ambiente e deploy
 

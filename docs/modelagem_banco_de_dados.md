@@ -69,7 +69,7 @@ Todas as tabelas utilizam `uuid` como chave primária (gerado pelo servidor), `t
   * `campaign_id` (`uuid`, FK -> `campaigns(id)` `ON DELETE CASCADE`, NOT NULL)
   * `name` (`varchar(100)`, NOT NULL)
   * `ac` (`integer`, NOT NULL — `CHECK (ac BETWEEN 0 AND 50)`)
-  * `max_hp` (`integer`, NOT NULL — `CHECK (max_hp >= 1)`)
+  * `max_hp` (`integer`, NOT NULL — `CHECK (max_hp BETWEEN 1 AND 10000)`)
   * `speed` (`varchar(50)`, NOT NULL — ex.: `"9 m, voo 18 m"`)
   * `initiative_bonus` (`integer`, NOT NULL — `CHECK (initiative_bonus BETWEEN -10 AND 20)`)
   * `actions` (`jsonb`, NOT NULL, default `'[]'` — lista de ações **sem `id`**: `{ name, attackBonus?, damageFormula?, description? }`)
@@ -115,7 +115,7 @@ Todas as tabelas utilizam `uuid` como chave primária (gerado pelo servidor), `t
   * `initiative` (`integer`, **NULL** — `null` enquanto não rolada/informada)
   * `initiative_bonus` (`integer`, **NULL** para PJs — `CHECK (initiative_bonus BETWEEN -10 AND 20)`)
   * `ac` (`integer`, **NULL** para PJs — `CHECK (ac BETWEEN 0 AND 50)`)
-  * `max_hp` (`integer`, **NULL** para PJs — `CHECK (max_hp >= 1)`)
+  * `max_hp` (`integer`, **NULL** para PJs — `CHECK (max_hp BETWEEN 1 AND 10000)`)
   * `current_hp` (`integer`, **NULL** para PJs — aceita valores $\le 0$)
   * `temp_hp` (`integer`, NOT NULL, default `0` — `CHECK (temp_hp >= 0)`)
   * `speed` (`varchar(50)`, **NULL** para PJs — copiado do molde no snapshot)
@@ -325,7 +325,7 @@ CREATE UNIQUE INDEX uq_encounters_one_active_per_campaign
 -- Limites do contrato em monsters
 ALTER TABLE monsters
   ADD CONSTRAINT chk_monsters_ac CHECK (ac BETWEEN 0 AND 50),
-  ADD CONSTRAINT chk_monsters_max_hp CHECK (max_hp >= 1),
+  ADD CONSTRAINT chk_monsters_max_hp CHECK (max_hp BETWEEN 1 AND 10000),
   ADD CONSTRAINT chk_monsters_initiative_bonus CHECK (initiative_bonus BETWEEN -10 AND 20);
 
 -- Limites do contrato em encounters
@@ -337,7 +337,7 @@ ALTER TABLE encounters
 ALTER TABLE combatants
   ADD CONSTRAINT chk_combatants_type CHECK (type IN ('monster', 'pc')),
   ADD CONSTRAINT chk_combatants_ac CHECK (ac BETWEEN 0 AND 50),
-  ADD CONSTRAINT chk_combatants_max_hp CHECK (max_hp >= 1),
+  ADD CONSTRAINT chk_combatants_max_hp CHECK (max_hp BETWEEN 1 AND 10000),
   ADD CONSTRAINT chk_combatants_temp_hp CHECK (temp_hp >= 0),
   ADD CONSTRAINT chk_combatants_initiative_bonus CHECK (initiative_bonus BETWEEN -10 AND 20),
   ADD CONSTRAINT chk_combatants_position CHECK (position >= 0),

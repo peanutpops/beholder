@@ -90,6 +90,25 @@ export async function updateMonsterById(
   });
 }
 
+// O filtro por `campaignId` faz um molde de outra campanha ficar de fora do resultado (isolamento, ADR-007).
+export async function findCampaignMonstersByIds(
+  campaignId: string,
+  monsterIds: string[],
+): Promise<Monster[]> {
+  return prisma.monster.findMany({
+    where: { campaignId, id: { in: monsterIds } },
+    select: {
+      id: true,
+      name: true,
+      ac: true,
+      maxHp: true,
+      speed: true,
+      initiativeBonus: true,
+      actions: true,
+    },
+  });
+}
+
 export async function findMonsterById(id: string): Promise<{ id: string } | null> {
   return prisma.monster.findUnique({
     where: { id },

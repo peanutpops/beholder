@@ -1,3 +1,4 @@
+import { encounterSelect, type Encounter } from './encounter.repository.js';
 import type { Monster } from './monster.repository.js';
 import { prisma } from './prisma-client.js';
 
@@ -53,32 +54,6 @@ export interface NoteDetails {
   createdAt: Date;
 }
 
-// Estatísticas anuláveis porque PJs (`type = 'pc'`) só exigem nome e iniciativa (HU04).
-export interface CombatantDetails {
-  id: string;
-  type: string;
-  templateId: string | null;
-  name: string;
-  initiative: number | null;
-  initiativeBonus: number | null;
-  ac: number | null;
-  maxHp: number | null;
-  currentHp: number | null;
-  tempHp: number;
-  speed: string | null;
-  conditions: string[];
-  actions: unknown;
-}
-
-export interface EncounterDetails {
-  id: string;
-  name: string;
-  round: number;
-  turnIndex: number;
-  isActive: boolean;
-  combatants: CombatantDetails[];
-}
-
 export interface CampaignDetails {
   id: string;
   name: string;
@@ -86,24 +61,9 @@ export interface CampaignDetails {
   notes: NoteDetails[];
   // Mesmo formato da resposta do POST /campaigns/:id/monsters (contrato, seção 2).
   monsters: Monster[];
-  encounters: EncounterDetails[];
+  // Mesmo formato da resposta do POST /campaigns/:id/encounters (contrato, seção 5).
+  encounters: Encounter[];
 }
-
-const combatantDetailsSelect = {
-  id: true,
-  type: true,
-  templateId: true,
-  name: true,
-  initiative: true,
-  initiativeBonus: true,
-  ac: true,
-  maxHp: true,
-  currentHp: true,
-  tempHp: true,
-  speed: true,
-  conditions: true,
-  actions: true,
-} as const;
 
 // Carga agregada (ADR-002): uma só chamada ao Prisma traz a árvore inteira da campanha.
 export async function findCampaignDetailsById(id: string): Promise<CampaignDetails | null> {
@@ -130,15 +90,7 @@ export async function findCampaignDetailsById(id: string): Promise<CampaignDetai
         orderBy: { name: 'asc' },
       },
       encounters: {
-        select: {
-          id: true,
-          name: true,
-          round: true,
-          turnIndex: true,
-          isActive: true,
-          // `turnIndex` aponta para uma posição desta lista, então a ordem tem de ser a de `position`.
-          combatants: { select: combatantDetailsSelect, orderBy: { position: 'asc' } },
-        },
+        select: encounterSelect,
         orderBy: { createdAt: 'asc' },
       },
     },

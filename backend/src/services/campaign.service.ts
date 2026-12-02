@@ -1,3 +1,4 @@
+import { NotFoundError } from '../errors/not-found-error.js';
 import {
   deleteCampaignById,
   findAllCampaigns,
@@ -8,10 +9,9 @@ import {
   type NewCampaign,
 } from '../repositories/campaign.repository.js';
 
-export class CampaignNotFoundError extends Error {
+export class CampaignNotFoundError extends NotFoundError {
   constructor() {
     super('Campanha não encontrada.');
-    this.name = 'CampaignNotFoundError';
   }
 }
 

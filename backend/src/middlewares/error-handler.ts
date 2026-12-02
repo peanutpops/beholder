@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
-import { CampaignNotFoundError } from '../services/campaign.service.js';
+import { NotFoundError } from '../errors/not-found-error.js';
 
 interface ValidationErrorDetail {
   field: string;
@@ -47,7 +47,7 @@ export function handleError(
     sendError(res, 400, { code: 'VALIDATION_ERROR', message: 'Dados inválidos.', details });
     return;
   }
-  if (error instanceof CampaignNotFoundError) {
+  if (error instanceof NotFoundError) {
     sendError(res, 404, { code: 'NOT_FOUND', message: error.message });
     return;
   }

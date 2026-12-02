@@ -3,6 +3,7 @@ import express from 'express';
 import { handleError } from './middlewares/error-handler.js';
 import { prisma } from './repositories/prisma-client.js';
 import { campaignRouter } from './routes/campaign.routes.js';
+import { monsterRouter } from './routes/monster.routes.js';
 import { sessionNoteRouter } from './routes/session-note.routes.js';
 
 export const app = express();
@@ -21,6 +22,7 @@ app.get('/health', async (_req, res) => {
 });
 
 app.use('/api/v1/campaigns', campaignRouter);
+app.use('/api/v1/monsters', monsterRouter);
 app.use('/api/v1/notes', sessionNoteRouter);
 
 app.use(handleError);

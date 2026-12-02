@@ -1,0 +1,64 @@
+import type { Prisma } from '@prisma/client';
+import { prisma } from './prisma-client.js';
+
+export interface MonsterActionInput {
+  name: string;
+  attackBonus?: number;
+  damageFormula?: string;
+  description?: string;
+}
+
+export interface MonsterInput {
+  name: string;
+  ac: number;
+  maxHp: number;
+  speed: string;
+  initiativeBonus: number;
+  actions: MonsterActionInput[];
+}
+
+export interface Monster {
+  id: string;
+  name: string;
+  ac: number;
+  maxHp: number;
+  speed: string;
+  initiativeBonus: number;
+  actions: unknown;
+}
+
+export async function updateMonsterById(
+  id: string,
+  monsterInput: MonsterInput,
+): Promise<Monster | null> {
+  const existingMonster = await prisma.monster.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+
+  if (!existingMonster) {
+    return null;
+  }
+
+  // ADR-003: atualiza apenas o molde em `monsters`, preservando os snapshots em `combatants`.
+  return prisma.monster.update({
+    where: { id },
+    data: {
+      name: monsterInput.name,
+      ac: monsterInput.ac,
+      maxHp: monsterInput.maxHp,
+      speed: monsterInput.speed,
+      initiativeBonus: monsterInput.initiativeBonus,
+      actions: monsterInput.actions as unknown as Prisma.InputJsonValue,
+    },
+    select: {
+      id: true,
+      name: true,
+      ac: true,
+      maxHp: true,
+      speed: true,
+      initiativeBonus: true,
+      actions: true,
+    },
+  });
+}

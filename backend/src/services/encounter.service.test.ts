@@ -4,6 +4,8 @@ import { EncounterNotFoundError } from '../errors/encounter-not-found-error.js';
 import { MonsterNotFoundError } from '../errors/monster-not-found-error.js';
 import { findCampaignById } from '../repositories/campaign.repository.js';
 import {
+  deleteEncounterById,
+  findEncounterById,
   findEncounterCombatantNames,
   insertEncounter,
   insertEncounterCombatants,
@@ -13,6 +15,7 @@ import { campaignIdFixture, goblinFixture } from '../test-fixtures/monster.fixtu
 import {
   addMonstersToEncounter,
   createEncounter,
+  deleteEncounter,
   findLastInstanceNumber,
 } from './encounter.service.js';
 
@@ -22,6 +25,8 @@ vi.mock('../repositories/encounter.repository.js', () => ({
   insertEncounter: vi.fn(),
   findEncounterCombatantNames: vi.fn(),
   insertEncounterCombatants: vi.fn(),
+  findEncounterById: vi.fn(),
+  deleteEncounterById: vi.fn(),
 }));
 
 const findCampaignByIdMock = vi.mocked(findCampaignById);
@@ -29,6 +34,8 @@ const findCampaignMonstersByIdsMock = vi.mocked(findCampaignMonstersByIds);
 const insertEncounterMock = vi.mocked(insertEncounter);
 const findEncounterCombatantNamesMock = vi.mocked(findEncounterCombatantNames);
 const insertEncounterCombatantsMock = vi.mocked(insertEncounterCombatants);
+const findEncounterByIdMock = vi.mocked(findEncounterById);
+const deleteEncounterByIdMock = vi.mocked(deleteEncounterById);
 const wolf = { ...goblinFixture, id: '8c3b6e1f-2a4d-4f9b-b7e0-3d5c1a9f8e27', name: 'Lobo' };
 
 function resetRepositoryMocks(): void {
@@ -181,5 +188,25 @@ describe('addMonstersToEncounter — erros', () => {
       addMonstersToEncounter(encounterId, { monsterId: goblinFixture.id, quantity: 1 }),
     ).rejects.toThrow(MonsterNotFoundError);
     expect(insertEncounterCombatantsMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('deleteEncounter', () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it('remove o encontro quando ele existe', async () => {
+    findEncounterByIdMock.mockResolvedValue({ id: encounterId });
+    deleteEncounterByIdMock.mockResolvedValue();
+
+    await expect(deleteEncounter(encounterId)).resolves.toBeUndefined();
+    expect(findEncounterByIdMock).toHaveBeenCalledWith(encounterId);
+    expect(deleteEncounterByIdMock).toHaveBeenCalledWith(encounterId);
+  });
+
+  it('lança EncounterNotFoundError e não remove quando o encontro não existe', async () => {
+    findEncounterByIdMock.mockResolvedValue(null);
+
+    await expect(deleteEncounter(encounterId)).rejects.toThrow(EncounterNotFoundError);
+    expect(deleteEncounterByIdMock).not.toHaveBeenCalled();
   });
 });

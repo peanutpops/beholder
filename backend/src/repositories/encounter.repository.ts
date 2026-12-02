@@ -79,3 +79,17 @@ export async function insertEncounterCombatants(
     },
   });
 }
+
+export async function findEncounterById(id: string): Promise<{ id: string } | null> {
+  return prisma.encounter.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+}
+
+export async function deleteEncounterById(id: string): Promise<void> {
+  // Os combatentes do encontro saem junto: `combatants.encounter_id` usa ON DELETE CASCADE no banco.
+  await prisma.encounter.delete({
+    where: { id },
+  });
+}

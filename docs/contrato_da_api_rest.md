@@ -140,8 +140,8 @@ As regras abaixo são implementadas com Zod no backend (ADR-006). O frontend pod
 | Todos | `:id` da rota, `monsterId` | UUID válido. |
 | Campanha | `name` | Texto obrigatório, 1 a 100 caracteres. Espaços no início e no fim são removidos antes da validação, então um texto só com espaços é recusado. |
 | Campanha | `system` | Texto obrigatório, 1 a 50 caracteres (ex.: "D&D 5e"). Espaços no início e no fim são removidos antes da validação, então um texto só com espaços é recusado. |
-| Nota | `title` | Texto obrigatório, 1 a 150 caracteres. |
-| Nota | `content` | Texto obrigatório, até 10.000 caracteres. |
+| Nota | `title` | Texto obrigatório, 1 a 150 caracteres. Espaços no início e no fim são removidos antes da validação, então um texto só com espaços é recusado. |
+| Nota | `content` | Texto obrigatório, até 10.000 caracteres. Pode ser vazio (`""`): o campo precisa estar presente, mas a nota pode ser criada sem texto. |
 | Monstro | `name` | Texto obrigatório, 1 a 100 caracteres. Espaços no início e no fim são removidos antes da validação, então um texto só com espaços é recusado. |
 | Monstro | `ac` | Inteiro obrigatório, de 0 a 50. |
 | Monstro | `maxHp` | Inteiro obrigatório, de 1 a 10.000. |

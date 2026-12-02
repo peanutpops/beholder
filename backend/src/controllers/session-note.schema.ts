@@ -8,7 +8,7 @@ function requiredString() {
 }
 
 // Contrato, seção 6: title 1 a 150 caracteres (obrigatório); content até 10.000 caracteres (obrigatório, pode ser vazio).
-export const updateSessionNoteSchema = z.object({
+export const upsertSessionNoteSchema = z.object({
   title: requiredString()
     .trim()
     .min(1, { error: 'Campo obrigatório.' })

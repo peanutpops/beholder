@@ -1,15 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  addEncounterMonsters,
+  createEncounter,
   createMonster,
+  deleteEncounter,
   deleteMonster,
   fetchCampaign,
   fetchCampaigns,
+  updateEncounter,
   updateMonster,
 } from '../services/api';
 import {
+  activeEncounterFixture,
   campaignFixture,
   goblinFixture,
   goblinInputFixture,
+  savedEncounterFixture,
 } from '../test-fixtures/campaign.fixture';
 import { useCampaignStore } from './campaign-store';
 
@@ -19,6 +25,10 @@ vi.mock('../services/api', () => ({
   createMonster: vi.fn(),
   updateMonster: vi.fn(),
   deleteMonster: vi.fn(),
+  createEncounter: vi.fn(),
+  addEncounterMonsters: vi.fn(),
+  updateEncounter: vi.fn(),
+  deleteEncounter: vi.fn(),
 }));
 
 const campaignSummary = {
@@ -148,6 +158,103 @@ describe('saveMonster e removeMonster', () => {
     await expect(useCampaignStore.getState().removeMonster(goblinFixture.id)).rejects.toThrow(
       'Monstro não encontrado.',
     );
+    expect(fetchCampaign).not.toHaveBeenCalled();
+  });
+});
+
+describe('saveEncounter e addMonsters', () => {
+  const monsters = [{ monsterId: goblinFixture.id, quantity: 3 }];
+
+  beforeEach(() => {
+    useCampaignStore.setState({ campaign: campaignFixture });
+    vi.mocked(fetchCampaign).mockResolvedValue(campaignFixture);
+  });
+
+  it('saveEncounter cria o encontro na campanha atual e recarrega', async () => {
+    await useCampaignStore.getState().saveEncounter({ name: 'Emboscada', monsters });
+
+    expect(createEncounter).toHaveBeenCalledWith(campaignFixture.id, {
+      name: 'Emboscada',
+      monsters,
+    });
+    expect(fetchCampaign).toHaveBeenCalledWith(campaignFixture.id);
+  });
+
+  it('addMonsters adiciona ao encontro existente e recarrega', async () => {
+    await useCampaignStore.getState().addMonsters(savedEncounterFixture.id, monsters[0]);
+
+    expect(addEncounterMonsters).toHaveBeenCalledWith(savedEncounterFixture.id, monsters[0]);
+    expect(fetchCampaign).toHaveBeenCalled();
+  });
+
+  it('repassa o erro da criação sem recarregar', async () => {
+    vi.mocked(createEncounter).mockRejectedValue(new Error('Dados inválidos.'));
+
+    await expect(useCampaignStore.getState().saveEncounter({ name: '', monsters })).rejects.toThrow(
+      'Dados inválidos.',
+    );
+    expect(fetchCampaign).not.toHaveBeenCalled();
+  });
+
+  it('repassa o erro de addMonsters sem recarregar', async () => {
+    vi.mocked(addEncounterMonsters).mockRejectedValue(new Error('Monstro não encontrado.'));
+
+    await expect(
+      useCampaignStore.getState().addMonsters(savedEncounterFixture.id, monsters[0]),
+    ).rejects.toThrow('Monstro não encontrado.');
+    expect(fetchCampaign).not.toHaveBeenCalled();
+  });
+});
+
+describe('loadEncounter e removeEncounter', () => {
+  beforeEach(() => {
+    useCampaignStore.setState({
+      campaign: { ...campaignFixture, encounters: [savedEncounterFixture] },
+    });
+    vi.mocked(fetchCampaign).mockResolvedValue(campaignFixture);
+  });
+
+  it('loadEncounter envia o PUT com a lista completa e isActive true, e recarrega', async () => {
+    await useCampaignStore.getState().loadEncounter(savedEncounterFixture);
+
+    const { id, ...encounterInput } = savedEncounterFixture;
+    expect(updateEncounter).toHaveBeenCalledWith(id, { ...encounterInput, isActive: true });
+    expect(vi.mocked(updateEncounter).mock.calls[0][1].combatants).toEqual(
+      savedEncounterFixture.combatants,
+    );
+    expect(fetchCampaign).toHaveBeenCalled();
+  });
+
+  it('loadEncounter não grava nada quando o encontro já é o ativo', async () => {
+    await useCampaignStore.getState().loadEncounter(activeEncounterFixture);
+
+    expect(updateEncounter).not.toHaveBeenCalled();
+    expect(fetchCampaign).not.toHaveBeenCalled();
+  });
+
+  it('loadEncounter repassa o 409 de encontro ativo sem recarregar', async () => {
+    const conflictMessage = 'Já existe um encontro ativo nesta campanha.';
+    vi.mocked(updateEncounter).mockRejectedValue(new Error(conflictMessage));
+
+    await expect(useCampaignStore.getState().loadEncounter(savedEncounterFixture)).rejects.toThrow(
+      conflictMessage,
+    );
+    expect(fetchCampaign).not.toHaveBeenCalled();
+  });
+
+  it('removeEncounter exclui o encontro e recarrega', async () => {
+    await useCampaignStore.getState().removeEncounter(savedEncounterFixture.id);
+
+    expect(deleteEncounter).toHaveBeenCalledWith(savedEncounterFixture.id);
+    expect(fetchCampaign).toHaveBeenCalled();
+  });
+
+  it('removeEncounter repassa o erro da exclusão sem recarregar', async () => {
+    vi.mocked(deleteEncounter).mockRejectedValue(new Error('Encontro não encontrado.'));
+
+    await expect(
+      useCampaignStore.getState().removeEncounter(savedEncounterFixture.id),
+    ).rejects.toThrow('Encontro não encontrado.');
     expect(fetchCampaign).not.toHaveBeenCalled();
   });
 });

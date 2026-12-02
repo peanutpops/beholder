@@ -1,10 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import type { Encounter } from './domain/campaign';
 import { fetchHealth } from './services/api';
 import { useCampaignStore } from './stores/campaign-store';
-import { campaignFixture } from './test-fixtures/campaign.fixture';
+import { campaignFixture, savedEncounterFixture } from './test-fixtures/campaign.fixture';
 
 // Só a página de status chama a API diretamente pelo App; a store tem as ações trocadas abaixo.
 vi.mock('./services/api', () => ({ fetchHealth: vi.fn() }));
@@ -82,6 +83,28 @@ describe('App: abas', () => {
       'page',
     );
     expect(screen.getByRole('button', { name: 'Campanha' })).not.toHaveAttribute('aria-current');
+  });
+});
+
+describe('App: carregar encontro', () => {
+  it('Carregar Encontro, na aba Encontros, leva à aba Combate', async () => {
+    const loadEncounterMock = vi.fn<(encounter: Encounter) => Promise<void>>();
+    loadEncounterMock.mockResolvedValue(undefined);
+    const user = renderApp({
+      campaign: { ...campaignFixture, encounters: [savedEncounterFixture] },
+      loadEncounter: loadEncounterMock,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Encontros' }));
+    await user.click(screen.getByRole('button', { name: 'Carregar Encontro Emboscada' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Combate' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
+    );
+    expect(loadEncounterMock).toHaveBeenCalledWith(savedEncounterFixture);
   });
 });
 

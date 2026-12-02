@@ -3,8 +3,10 @@ import type {
   CampaignSummary,
   Encounter,
   EncounterInput,
+  EncounterMonsterInput,
   Monster,
   MonsterInput,
+  NewEncounterInput,
 } from '../domain/campaign';
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -78,6 +80,32 @@ export function updateMonster(monsterId: string, monsterInput: MonsterInput): Pr
 
 export function deleteMonster(monsterId: string): Promise<void> {
   return request(`/monsters/${monsterId}`, { method: 'DELETE' });
+}
+
+export function createEncounter(
+  campaignId: string,
+  newEncounterInput: NewEncounterInput,
+): Promise<Encounter> {
+  return request(`/campaigns/${campaignId}/encounters`, {
+    method: 'POST',
+    body: JSON.stringify(newEncounterInput),
+  });
+}
+
+// O servidor copia o molde para o encontro (snapshot, ADR-003) e continua a numeração dos nomes.
+// O corpo é um único item `{ monsterId, quantity }` (contrato, seção 5), não uma lista.
+export function addEncounterMonsters(
+  encounterId: string,
+  monsterEntry: EncounterMonsterInput,
+): Promise<Encounter> {
+  return request(`/encounters/${encounterId}/monsters`, {
+    method: 'POST',
+    body: JSON.stringify(monsterEntry),
+  });
+}
+
+export function deleteEncounter(encounterId: string): Promise<void> {
+  return request(`/encounters/${encounterId}`, { method: 'DELETE' });
 }
 
 // A lista `combatants` é completa: quem não estiver nela é removido do encontro (contrato, seção 5).

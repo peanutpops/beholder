@@ -72,6 +72,19 @@ export interface Encounter {
 // Corpo do PUT /encounters/:id: o estado completo do combate (ADR-004).
 export type EncounterInput = Omit<Encounter, 'id'>;
 
+// `quantity` instâncias do molde `monsterId`. Vai no POST /campaigns/:id/encounters e no
+// POST /encounters/:id/monsters; a numeração ("Goblin 1", "Goblin 2") é feita pelo backend.
+export interface EncounterMonsterInput {
+  monsterId: string;
+  quantity: number;
+}
+
+// Corpo do POST /campaigns/:id/encounters.
+export interface NewEncounterInput {
+  name: string;
+  monsters: EncounterMonsterInput[];
+}
+
 export interface Campaign {
   id: string;
   name: string;

@@ -32,3 +32,13 @@ O Beholder foi projetado para resolver os maiores gargalos de uma sessão de RPG
 ### 6. Compêndio de Consulta Rápida
 - **Busca Global Instantânea:** Pesquise regras, magias e condições sem fechar o painel de combate ou trocar de aba.
 - **Painel Lateral:** A descrição expande ao lado sem esconder o estado da batalha atual.
+
+---
+
+## Protótipo publicado
+
+- Frontend (Vercel): https://beholder-kappa.vercel.app
+- Backend (Render): https://beholder.onrender.com/health
+
+> O backend usa o plano gratuito do Render, que hiberna após cerca de 15 minutos sem acesso.
+> O primeiro acesso depois disso pode levar cerca de 1 minuto.

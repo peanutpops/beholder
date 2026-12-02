@@ -33,7 +33,9 @@ Decisões que atravessam vários arquivos:
 
 > Atualize esta seção ao concluir cada etapa. Informação velha aqui leva a IA a decisões erradas.
 
-- `backend/` é o esqueleto da Etapa 2: um único `src/server.ts` (Express, CORS via `CORS_ORIGIN`, `/health`). Ele é dividido nas camadas da seção 4 quando a primeira HU for implementada. Ainda não há testes.
+- `backend/` está dividido nas camadas da seção 4. `src/server.ts` só sobe o servidor; `src/app.ts` monta o Express (CORS via `CORS_ORIGIN`, `express.json()`, `/health`, rotas e middleware de erros).
+- Endpoints prontos: `GET /campaigns`, `POST /campaigns`, `GET /campaigns/:id`, `DELETE /campaigns/:id` e `DELETE /notes/:id`. A validação usa **Zod 4**.
+- Testes com Vitest + Supertest (`npm test`). Como ainda não há banco, os testes simulam o repositório com `vi.mock` (ver seção 9).
 - `backend/prisma/schema.prisma` espelha a seção 5.1 da modelagem; ainda não há migrations nem seeds (Etapa 4).
 - `frontend/` é o esqueleto da Etapa 2: React + Vite com uma única página, `src/pages/Health.tsx`, que chama a API por `src/services/api.ts` e mostra "API OK · Banco OK". Ainda não há Zustand, roteamento nem testes. O `vercel.json` da raiz não é usado, porque a Vercel aponta para `frontend/`.
 - O Prisma está fixo na **versão 6** (`prisma-client-js`, `url` no datasource). O TypeScript está em `^5` porque o `typescript-eslint` não suporta o TypeScript 7.
@@ -48,6 +50,12 @@ Decisões que atravessam vários arquivos:
 | `controllers/` | Validar a entrada com Zod, chamar o service, montar a resposta HTTP | Regra de negócio, acesso ao banco |
 | `services/` | Regras de negócio (snapshot, numeração "Goblin 1, 2", um encontro ativo) | Conhecer Express (`req`, `res`) ou Prisma |
 | `repositories/` | Único lugar com Prisma e SQL | Regra de negócio |
+
+Pastas de apoio do backend:
+
+- `middlewares/error-handler.ts`: o único ponto que converte erros em resposta HTTP (seção 7).
+- `errors/`: erros de domínio. Erros de "recurso inexistente" estendem `NotFoundError`, que o middleware converte em `404`.
+- `schemas/`: schemas Zod usados por mais de um controller (ex.: `idParamSchema`). Schemas de um só recurso ficam em `controllers/<recurso>.schema.ts`.
 
 **Frontend** (`frontend/src`):
 
@@ -96,6 +104,8 @@ Verificados pelo ESLint (`backend/eslint.config.js` e `frontend/eslint.config.js
 - Toda regra de `services/` e do domínio do frontend tem teste unitário (Vitest).
 - Todo endpoint tem teste de integração (Vitest + Supertest), cobrindo sucesso e os erros do contrato.
 - Use dados fictícios; nunca dados pessoais reais.
+- Testes ficam ao lado do arquivo testado (`campaign.service.test.ts`). Dados de exemplo usados por mais de um arquivo de teste ficam em `src/test-fixtures/`.
+- Enquanto não houver banco de teste (Etapa 4), o repositório é simulado com `vi.mock`. Uma regra que depende da consulta (ex.: ordenação) pode ter um teste de repositório com o Prisma simulado, a ser trocado por um teste com banco real depois da Etapa 4.
 
 ## 10. Segurança
 
@@ -111,6 +121,7 @@ Dentro de `backend/`:
 npm install          # também roda `prisma generate` (postinstall)
 npm run dev          # tsx em modo watch; lê backend/.env se existir
 npm start            # o que o Render executa
+npm test             # Vitest (unitários e integração)
 ```
 
 Dentro de `frontend/`:
@@ -128,7 +139,7 @@ npm run lint         # ESLint com os limites da seção 6
 npm run format:check # confere a formatação do Prettier em src (npm run format corrige)
 ```
 
-Antes de cada commit, rode `npm run lint && npm run format:check` no lado que mudou. Commits pequenos, um incremento que funciona por vez.
+Antes de cada commit, rode `npm run lint && npm run format:check` no lado que mudou (no backend, também `npm test`). Commits pequenos, um incremento que funciona por vez.
 
 ## 12. Variáveis de ambiente e deploy
 

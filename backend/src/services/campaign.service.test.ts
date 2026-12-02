@@ -3,18 +3,22 @@ import {
   deleteCampaignById,
   findAllCampaigns,
   findCampaignById,
+  findCampaignDetailsById,
   insertCampaign,
 } from '../repositories/campaign.repository.js';
 import {
   CampaignNotFoundError,
   createCampaign,
   deleteCampaign,
+  getCampaignDetails,
   listCampaigns,
 } from './campaign.service.js';
+import { campaignDetailsFixture } from '../test-fixtures/campaign-details.fixture.js';
 
 vi.mock('../repositories/campaign.repository.js', () => ({
   findAllCampaigns: vi.fn(),
   findCampaignById: vi.fn(),
+  findCampaignDetailsById: vi.fn(),
   deleteCampaignById: vi.fn(),
   insertCampaign: vi.fn(),
 }));
@@ -23,6 +27,7 @@ const findAllCampaignsMock = vi.mocked(findAllCampaigns);
 const findCampaignByIdMock = vi.mocked(findCampaignById);
 const deleteCampaignByIdMock = vi.mocked(deleteCampaignById);
 const insertCampaignMock = vi.mocked(insertCampaign);
+const findCampaignDetailsByIdMock = vi.mocked(findCampaignDetailsById);
 
 describe('listCampaigns', () => {
   beforeEach(() => {
@@ -109,5 +114,32 @@ describe('createCampaign', () => {
     await expect(createCampaign({ name: 'Tormenta', system: 'Tormenta20' })).rejects.toThrow(
       'conexão recusada',
     );
+  });
+});
+
+describe('getCampaignDetails', () => {
+  const campaignId = campaignDetailsFixture.id;
+
+  beforeEach(() => {
+    findCampaignDetailsByIdMock.mockReset();
+  });
+
+  it('devolve a árvore da campanha encontrada pelo repositório', async () => {
+    findCampaignDetailsByIdMock.mockResolvedValue(campaignDetailsFixture);
+
+    await expect(getCampaignDetails(campaignId)).resolves.toEqual(campaignDetailsFixture);
+    expect(findCampaignDetailsByIdMock).toHaveBeenCalledWith(campaignId);
+  });
+
+  it('lança CampaignNotFoundError quando a campanha não existe', async () => {
+    findCampaignDetailsByIdMock.mockResolvedValue(null);
+
+    await expect(getCampaignDetails(campaignId)).rejects.toThrow(CampaignNotFoundError);
+  });
+
+  it('propaga o erro do repositório', async () => {
+    findCampaignDetailsByIdMock.mockRejectedValue(new Error('conexão recusada'));
+
+    await expect(getCampaignDetails(campaignId)).rejects.toThrow('conexão recusada');
   });
 });

@@ -1,0 +1,67 @@
+// Formato do GET /api/v1/campaigns/:id (contrato da API, seções 2 e 5).
+
+export interface CampaignSummary {
+  id: string;
+  name: string;
+  system: string;
+  updatedAt: string;
+}
+
+export interface SessionNote {
+  id: string;
+  title: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface MonsterAction {
+  name: string;
+  attackBonus?: number;
+  damageFormula?: string;
+  description?: string;
+}
+
+export interface Monster {
+  id: string;
+  name: string;
+  ac: number;
+  maxHp: number;
+  speed: string;
+  initiativeBonus: number;
+  actions: MonsterAction[];
+}
+
+// Estatísticas anuláveis porque PJs (`type = 'pc'`) só exigem nome e iniciativa (HU04).
+export interface Combatant {
+  id: string;
+  type: 'monster' | 'pc';
+  templateId: string | null;
+  name: string;
+  initiative: number | null;
+  initiativeBonus: number | null;
+  ac: number | null;
+  maxHp: number | null;
+  currentHp: number | null;
+  tempHp: number;
+  speed: string | null;
+  conditions: string[];
+  actions: MonsterAction[];
+}
+
+export interface Encounter {
+  id: string;
+  name: string;
+  round: number;
+  turnIndex: number;
+  isActive: boolean;
+  combatants: Combatant[];
+}
+
+export interface Campaign {
+  id: string;
+  name: string;
+  system: string;
+  notes: SessionNote[];
+  monsters: Monster[];
+  encounters: Encounter[];
+}

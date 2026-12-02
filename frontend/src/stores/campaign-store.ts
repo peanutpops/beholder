@@ -1,35 +1,100 @@
 import { create } from 'zustand';
 import type {
   Campaign,
+  CampaignInput,
+  CampaignSummary,
   Encounter,
   EncounterMonsterInput,
   MonsterInput,
   NewEncounterInput,
+  SessionNoteInput,
 } from '../domain/campaign';
 import {
   addEncounterMonsters,
+  createCampaign,
   createEncounter,
   createMonster,
+  createNote,
+  deleteCampaign,
   deleteEncounter,
   deleteMonster,
+  deleteNote,
   fetchCampaign,
   fetchCampaigns,
   updateEncounter,
   updateMonster,
+  updateNote,
 } from '../services/api';
 
 interface CampaignState {
+  // Lista do menu de seleção (GET /campaigns).
+  campaigns: CampaignSummary[];
   campaign: Campaign | null;
   isLoading: boolean;
   errorMessage: string | null;
-  loadFirstCampaign: () => Promise<void>;
+  loadCampaigns: () => Promise<void>;
+  selectCampaign: (campaignId?: string) => Promise<void>;
   reloadCampaign: () => Promise<void>;
+  saveCampaign: (campaignInput: CampaignInput) => Promise<void>;
+  removeCampaign: (campaignId: string) => Promise<void>;
+  saveNote: (sessionNoteInput: SessionNoteInput, noteId?: string) => Promise<void>;
+  removeNote: (noteId: string) => Promise<void>;
   saveMonster: (monsterInput: MonsterInput, monsterId?: string) => Promise<void>;
   removeMonster: (monsterId: string) => Promise<void>;
   saveEncounter: (newEncounterInput: NewEncounterInput) => Promise<void>;
   addMonsters: (encounterId: string, monsterEntry: EncounterMonsterInput) => Promise<void>;
   loadEncounter: (encounter: Encounter) => Promise<void>;
   removeEncounter: (encounterId: string) => Promise<void>;
+}
+
+type CampaignActions = Pick<
+  CampaignState,
+  'selectCampaign' | 'saveCampaign' | 'removeCampaign' | 'saveNote' | 'removeNote'
+>;
+
+// Busca o menu e abre `campaignId`; sem ele, abre a primeira da lista (a API ordena por
+// atualização mais recente), ou nenhuma se a lista estiver vazia.
+async function fetchCampaignSelection(campaignId?: string) {
+  const campaigns = await fetchCampaigns();
+  const selectedCampaignId = campaignId ?? campaigns[0]?.id;
+  const campaign = selectedCampaignId ? await fetchCampaign(selectedCampaignId) : null;
+  return { campaigns, campaign };
+}
+
+// Não capturam o erro da gravação, pelo mesmo motivo de saveMonster: o formulário mostra os
+// `details` do 400 e a tela mostra a mensagem do 404.
+function createCampaignActions(
+  set: (partialState: Partial<CampaignState>) => void,
+  get: () => CampaignState,
+): CampaignActions {
+  return {
+    // Sem isLoading: a página continua na tela (sem "piscar") e mostra o próprio carregamento.
+    selectCampaign: async (campaignId) => {
+      set(await fetchCampaignSelection(campaignId));
+    },
+    // A campanha criada passa a ser a selecionada (HU01: "gera um painel isolado para ela").
+    saveCampaign: async (campaignInput) => {
+      const createdCampaign = await createCampaign(campaignInput);
+      await get().selectCampaign(createdCampaign.id);
+    },
+    // Sem id, selectCampaign abre a primeira que sobrou, ou fica sem campanha.
+    removeCampaign: async (campaignId) => {
+      await deleteCampaign(campaignId);
+      await get().selectCampaign();
+    },
+    saveNote: async (sessionNoteInput, noteId) => {
+      if (noteId) {
+        await updateNote(noteId, sessionNoteInput);
+      } else {
+        await createNote(get().campaign!.id, sessionNoteInput);
+      }
+      await get().reloadCampaign();
+    },
+    removeNote: async (noteId) => {
+      await deleteNote(noteId);
+      await get().reloadCampaign();
+    },
+  };
 }
 
 type EncounterActions = Pick<
@@ -68,18 +133,16 @@ function createEncounterActions(get: () => CampaignState): EncounterActions {
 }
 
 export const useCampaignStore = create<CampaignState>()((set, get) => ({
+  campaigns: [],
   campaign: null,
   isLoading: false,
   errorMessage: null,
 
-  // Provisório: enquanto a tela de campanhas não existe, abre a primeira da lista
-  // (a API ordena por atualização mais recente).
-  loadFirstCampaign: async () => {
+  // Carga inicial do app: com isLoading, o layout mostra o aviso de até 1 minuto do Render.
+  loadCampaigns: async () => {
     set({ isLoading: true, errorMessage: null });
     try {
-      const campaigns = await fetchCampaigns();
-      const campaign = campaigns.length > 0 ? await fetchCampaign(campaigns[0].id) : null;
-      set({ campaign, isLoading: false });
+      set({ ...(await fetchCampaignSelection()), isLoading: false });
     } catch (error) {
       set({ errorMessage: (error as Error).message, isLoading: false });
     }
@@ -89,7 +152,7 @@ export const useCampaignStore = create<CampaignState>()((set, get) => ({
   reloadCampaign: async () => {
     const { campaign } = get();
     if (!campaign) {
-      return get().loadFirstCampaign();
+      return get().loadCampaigns();
     }
     try {
       set({ campaign: await fetchCampaign(campaign.id), errorMessage: null });
@@ -115,5 +178,6 @@ export const useCampaignStore = create<CampaignState>()((set, get) => ({
     await get().reloadCampaign();
   },
 
+  ...createCampaignActions(set, get),
   ...createEncounterActions(get),
 }));

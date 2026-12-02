@@ -4,18 +4,24 @@ import {
   campaignFixture,
   goblinFixture,
   goblinInputFixture,
+  noteFixture,
   savedEncounterFixture,
 } from '../test-fixtures/campaign.fixture';
 import {
   addEncounterMonsters,
   ApiError,
+  createCampaign,
   createEncounter,
   createMonster,
+  createNote,
+  deleteCampaign,
   deleteEncounter,
   deleteMonster,
+  deleteNote,
   fetchCampaign,
   updateEncounter,
   updateMonster,
+  updateNote,
 } from './api';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -72,6 +78,79 @@ describe('request: sucesso', () => {
 
     await expect(deleteMonster(goblinFixture.id)).resolves.toBeUndefined();
     expect(fetchMock.mock.calls[0][1]?.method).toBe('DELETE');
+  });
+});
+
+describe('campanhas: criar e excluir', () => {
+  const campaignInput = { name: campaignFixture.name, system: campaignFixture.system };
+
+  it('cria com POST /campaigns e devolve a campanha criada', async () => {
+    const createdCampaign = { id: campaignFixture.id, ...campaignInput };
+    fetchMock.mockResolvedValue(jsonResponse(201, createdCampaign));
+
+    await expect(createCampaign(campaignInput)).resolves.toEqual(createdCampaign);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/api\/v1\/campaigns$/);
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual(campaignInput);
+  });
+
+  it('transforma o 400 da criação em ApiError com os details de cada campo', async () => {
+    const details = [{ field: 'system', message: 'Campo obrigatório.' }];
+    fetchMock.mockResolvedValue(
+      jsonResponse(400, {
+        error: { code: 'VALIDATION_ERROR', message: 'Dados inválidos.', details },
+      }),
+    );
+
+    await expect(createCampaign({ ...campaignInput, system: '' })).rejects.toMatchObject({
+      message: 'Dados inválidos.',
+      details,
+    });
+  });
+
+  it('exclui com DELETE /campaigns/:id e devolve undefined no 204', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await expect(deleteCampaign(campaignFixture.id)).resolves.toBeUndefined();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(new RegExp(`/api/v1/campaigns/${campaignFixture.id}$`));
+    expect(init?.method).toBe('DELETE');
+  });
+});
+
+describe('notas: criar, editar e excluir', () => {
+  const noteInput = { title: noteFixture.title, content: noteFixture.content };
+
+  it('cria com POST /campaigns/:id/notes e devolve a nota com a data', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, noteFixture));
+
+    await expect(createNote(campaignFixture.id, noteInput)).resolves.toEqual(noteFixture);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(new RegExp(`/api/v1/campaigns/${campaignFixture.id}/notes$`));
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual(noteInput);
+  });
+
+  it('edita com PUT /notes/:id', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, noteFixture));
+
+    await expect(updateNote(noteFixture.id, noteInput)).resolves.toEqual(noteFixture);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(new RegExp(`/api/v1/notes/${noteFixture.id}$`));
+    expect(init?.method).toBe('PUT');
+    expect(JSON.parse(init?.body as string)).toEqual(noteInput);
+  });
+
+  it('exclui com DELETE /notes/:id e transforma o 404 em ApiError', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(404, { error: { code: 'NOT_FOUND', message: 'Nota não encontrada.' } }),
+    );
+
+    await expect(deleteNote(noteFixture.id)).rejects.toThrow('Nota não encontrada.');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(new RegExp(`/api/v1/notes/${noteFixture.id}$`));
+    expect(init?.method).toBe('DELETE');
   });
 });
 

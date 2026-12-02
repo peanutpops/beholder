@@ -37,7 +37,8 @@ function CampaignView({ tabId, onOpenCombat }: { tabId: TabId; onOpenCombat: () 
   if (errorMessage) {
     return <StatusMessage kind="error" message={errorMessage} onRetry={reloadCampaign} />;
   }
-  if (!campaign) {
+  // A aba Campanha abre mesmo sem campanha: é nela que se cria a primeira.
+  if (!campaign && tabId !== 'campaign') {
     return <StatusMessage kind="empty" message="Nenhuma campanha cadastrada." />;
   }
   const Page = TABS.find((tab) => tab.id === tabId)!.page;
@@ -47,11 +48,11 @@ function CampaignView({ tabId, onOpenCombat }: { tabId: TabId; onOpenCombat: () 
 export default function App() {
   const [viewId, setViewId] = useState<ViewId>('campaign');
   const campaignName = useCampaignStore((state) => state.campaign?.name);
-  const loadFirstCampaign = useCampaignStore((state) => state.loadFirstCampaign);
+  const loadCampaigns = useCampaignStore((state) => state.loadCampaigns);
 
   useEffect(() => {
-    loadFirstCampaign();
-  }, [loadFirstCampaign]);
+    loadCampaigns();
+  }, [loadCampaigns]);
 
   return (
     <div className="flex min-h-screen flex-col bg-beholder-night text-violet-50">

@@ -7,11 +7,23 @@ export interface CampaignSummary {
   updatedAt: string;
 }
 
+// Corpo do POST /campaigns.
+export interface CampaignInput {
+  name: string;
+  system: string;
+}
+
 export interface SessionNote {
   id: string;
   title: string;
   content: string;
   createdAt: string;
+}
+
+// Corpo do POST /campaigns/:id/notes e do PUT /notes/:id.
+export interface SessionNoteInput {
+  title: string;
+  content: string;
 }
 
 export interface MonsterAction {

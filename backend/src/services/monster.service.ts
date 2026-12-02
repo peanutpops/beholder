@@ -2,6 +2,8 @@ import { CampaignNotFoundError } from '../errors/campaign-not-found-error.js';
 import { MonsterNotFoundError } from '../errors/monster-not-found-error.js';
 import { findCampaignById } from '../repositories/campaign.repository.js';
 import {
+  deleteMonsterById,
+  findMonsterById,
   insertMonster,
   updateMonsterById,
   type Monster,
@@ -29,4 +31,13 @@ export async function updateMonster(id: string, monsterInput: MonsterInput): Pro
   }
 
   return updatedMonster;
+}
+
+export async function deleteMonster(id: string): Promise<void> {
+  const existingMonster = await findMonsterById(id);
+  if (!existingMonster) {
+    throw new MonsterNotFoundError();
+  }
+
+  await deleteMonsterById(id);
 }

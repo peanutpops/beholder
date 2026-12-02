@@ -3,6 +3,8 @@ import { CampaignNotFoundError } from '../errors/campaign-not-found-error.js';
 import { MonsterNotFoundError } from '../errors/monster-not-found-error.js';
 import { findCampaignById } from '../repositories/campaign.repository.js';
 import {
+  deleteMonsterById,
+  findMonsterById,
   insertMonster,
   updateMonsterById,
   type MonsterInput,
@@ -12,18 +14,22 @@ import {
   goblinFixture,
   goblinInputFixture,
 } from '../test-fixtures/monster.fixture.js';
-import { createMonster, updateMonster } from './monster.service.js';
+import { createMonster, deleteMonster, updateMonster } from './monster.service.js';
 
 vi.mock('../repositories/campaign.repository.js', () => ({
   findCampaignById: vi.fn(),
 }));
 
 vi.mock('../repositories/monster.repository.js', () => ({
+  deleteMonsterById: vi.fn(),
+  findMonsterById: vi.fn(),
   insertMonster: vi.fn(),
   updateMonsterById: vi.fn(),
 }));
 
 const findCampaignByIdMock = vi.mocked(findCampaignById);
+const deleteMonsterByIdMock = vi.mocked(deleteMonsterById);
+const findMonsterByIdMock = vi.mocked(findMonsterById);
 const insertMonsterMock = vi.mocked(insertMonster);
 const updateMonsterByIdMock = vi.mocked(updateMonsterById);
 const monsterId = '5a2e7c90-1d4b-4e8f-9c3a-6b7d8e9f0a12';
@@ -107,5 +113,35 @@ describe('createMonster', () => {
     await expect(createMonster(campaignIdFixture, goblinInputFixture)).rejects.toThrow(
       'conexão recusada',
     );
+  });
+});
+
+describe('deleteMonster', () => {
+  beforeEach(() => {
+    findMonsterByIdMock.mockReset();
+    deleteMonsterByIdMock.mockReset();
+  });
+
+  it('remove o molde de monstro quando ele existe', async () => {
+    findMonsterByIdMock.mockResolvedValue({ id: monsterId });
+    deleteMonsterByIdMock.mockResolvedValue();
+
+    await expect(deleteMonster(monsterId)).resolves.toBeUndefined();
+    expect(findMonsterByIdMock).toHaveBeenCalledWith(monsterId);
+    expect(deleteMonsterByIdMock).toHaveBeenCalledWith(monsterId);
+  });
+
+  it('lança MonsterNotFoundError e não remove quando o monstro não existe', async () => {
+    findMonsterByIdMock.mockResolvedValue(null);
+
+    await expect(deleteMonster(monsterId)).rejects.toBeInstanceOf(MonsterNotFoundError);
+    expect(deleteMonsterByIdMock).not.toHaveBeenCalled();
+  });
+
+  it('propaga o erro do repositório', async () => {
+    findMonsterByIdMock.mockResolvedValue({ id: monsterId });
+    deleteMonsterByIdMock.mockRejectedValue(new Error('conexão recusada'));
+
+    await expect(deleteMonster(monsterId)).rejects.toThrow('conexão recusada');
   });
 });

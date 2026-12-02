@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import { handleUpdateMonster } from '../controllers/monster.controller.js';
+import { handleDeleteMonster, handleUpdateMonster } from '../controllers/monster.controller.js';
 
 export const monsterRouter = Router();
 
 monsterRouter.put('/:id', handleUpdateMonster);
+monsterRouter.delete('/:id', handleDeleteMonster);

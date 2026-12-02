@@ -4,7 +4,6 @@ import { app } from '../app.js';
 import { findCampaignDetailsById } from '../repositories/campaign.repository.js';
 import { campaignDetailsFixture } from '../test-fixtures/campaign-details.fixture.js';
 
-// Arquivo separado de campaign.routes.test.ts, que já está no limite de 300 linhas do ESLint.
 // Ainda não há migrations (Etapa 4), então a rota é testada de ponta a ponta com o
 // repositório simulado: routes → controller → service → middleware de erro.
 vi.mock('../repositories/campaign.repository.js', () => ({

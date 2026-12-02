@@ -104,7 +104,7 @@ Verificados pelo ESLint (`backend/eslint.config.js` e `frontend/eslint.config.js
 - Toda regra de `services/` e do domínio do frontend tem teste unitário (Vitest).
 - Todo endpoint tem teste de integração (Vitest + Supertest), cobrindo sucesso e os erros do contrato.
 - Use dados fictícios; nunca dados pessoais reais.
-- Testes ficam ao lado do arquivo testado (`campaign.service.test.ts`). Dados de exemplo usados por mais de um arquivo de teste ficam em `src/test-fixtures/`.
+- Testes ficam ao lado do arquivo testado (`campaign.service.test.ts`). Testes de integração ficam em um arquivo por endpoint, `<recurso>-<ação>.routes.test.ts` (ex.: `campaign-create.routes.test.ts`), com um `vi.mock` que simula só as funções de repositório usadas por aquele endpoint. Dados de exemplo usados por mais de um arquivo de teste ficam em `src/test-fixtures/`.
 - Enquanto não houver banco de teste (Etapa 4), o repositório é simulado com `vi.mock`. Uma regra que depende da consulta (ex.: ordenação) pode ter um teste de repositório com o Prisma simulado, a ser trocado por um teste com banco real depois da Etapa 4.
 
 ## 10. Segurança

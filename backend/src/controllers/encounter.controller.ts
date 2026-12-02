@@ -5,8 +5,13 @@ import {
   addMonstersToEncounter,
   createEncounter,
   deleteEncounter,
+  updateEncounter,
 } from '../services/encounter.service.js';
-import { addEncounterMonstersSchema, createEncounterSchema } from './encounter.schema.js';
+import {
+  addEncounterMonstersSchema,
+  createEncounterSchema,
+  updateEncounterSchema,
+} from './encounter.schema.js';
 
 // O Express 5 encaminha a rejeição de handlers async para o middleware de erros,
 // por isso o ZodError e os erros do service não precisam de try/catch aqui.
@@ -35,4 +40,14 @@ export async function handleDeleteEncounter(req: Request, res: Response): Promis
   await deleteEncounter(id);
 
   res.status(204).send();
+}
+
+// ADR-004: o cliente envia o encontro inteiro; a resposta é o encontro como ficou no banco.
+export async function handleUpdateEncounter(req: Request, res: Response): Promise<void> {
+  const { id } = encounterIdParamSchema.parse(req.params);
+  const encounterInput = updateEncounterSchema.parse(req.body ?? {});
+
+  const updatedEncounter = await updateEncounter(id, encounterInput);
+
+  res.status(200).json(updatedEncounter);
 }

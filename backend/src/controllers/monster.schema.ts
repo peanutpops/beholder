@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { monsterActionSchema } from '../schemas/monster-action.schema.js';
 
 // Mensagens em português porque o `details` do 400 chega à tela do mestre (contrato, "Padrão de Erro").
 function requiredText(maxLength: number) {
@@ -17,33 +18,6 @@ function requiredInt() {
       issue.input === undefined ? 'Campo obrigatório.' : 'Deve ser um número inteiro.',
   });
 }
-
-// Contrato, seção 6: `XdY`, `XdY+Z` ou `XdY-Z`, com X e Y ≥ 1 e `d` minúsculo (`0d6` e `1d0` não existem no jogo).
-// O DiceParser do frontend (ADR-005) usa a mesma forma.
-const damageFormulaPattern = /^[1-9]\d*d[1-9]\d*([+-]\d+)?$/;
-
-const monsterActionSchema = z.object(
-  {
-    name: requiredText(100),
-    attackBonus: z
-      .int({ error: 'Deve ser um número inteiro.' })
-      .min(-10, { error: 'Deve ser no mínimo -10.' })
-      .max(30, { error: 'Deve ser no máximo 30.' })
-      .optional(),
-    damageFormula: z
-      .string({ error: 'Deve ser um texto.' })
-      .trim()
-      .regex(damageFormulaPattern, {
-        error: 'Deve seguir o padrão XdY+Z (ex.: 1d6+2).',
-      })
-      .optional(),
-    description: z
-      .string({ error: 'Deve ser um texto.' })
-      .max(1000, { error: 'Deve ter no máximo 1000 caracteres.' })
-      .optional(),
-  },
-  { error: 'Deve ser um objeto.' },
-);
 
 // Contrato, seção 6: regras de validação compartilhadas entre POST /campaigns/:id/monsters e PUT /monsters/:id.
 export const upsertMonsterSchema = z.object({

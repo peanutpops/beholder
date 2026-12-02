@@ -25,7 +25,7 @@ Com base nos requisitos, nas histórias de usuário do escopo do protótipo (**H
     }
   }
   ```
-  Mensagens usadas em `details`: "Campo obrigatório." (ausente, vazio ou só espaços), "Deve ser um texto." (tipo errado), "Deve ser um número inteiro." (tipo errado ou número com casas decimais), "Deve ser uma lista.", "Deve ser um objeto.", "Deve ter no máximo N caracteres." (acima do limite), "Deve ser no mínimo N." e "Deve ser no máximo N." (fora da faixa numérica) e "Deve seguir o padrão XdY+Z (ex.: 1d6+2)." (fórmula de dano).
+  Mensagens usadas em `details`: "Campo obrigatório." (ausente, vazio ou só espaços), "Deve ser um texto." (tipo errado), "Deve ser um número inteiro." (tipo errado ou número com casas decimais), "Deve ser uma lista.", "Deve ser um objeto.", "Deve ter no máximo N caracteres." (acima do limite), "Deve ser no mínimo N." e "Deve ser no máximo N." (fora da faixa numérica) "Deve seguir o padrão XdY+Z (ex.: 1d6+2)." (fórmula de dano), "Deve ser verdadeiro ou falso." (booleano com tipo errado) e "Deve ser menor que o número de combatentes." (`turnIndex`).
 * **`field` em listas:** um erro dentro de uma lista traz o caminho completo, com o índice começando em 0 (ex.: `actions.1.name` é o `name` da segunda ação).
 * **`:id` da rota:** fora do formato UUID, o `details` traz `{ "field": "id", "message": ... }` com a mensagem do recurso: "ID da campanha inválido.", "ID da nota inválido.", "ID do monstro inválido." ou "ID do encontro inválido.". O `:id` é validado antes do corpo: se os dois estiverem inválidos, a resposta só aponta o `:id`.
 
@@ -95,7 +95,7 @@ Formato e ordem das listas do `GET /campaigns/:id`:
 
 Para manter a API extremamente simples e atender ao **ADR-003 (Snapshot)** e **ADR-004 (Estado em memória com sync agrupado)**, um Encontro funciona tanto como **preparação** quanto como **rastreador de combate ativo** (`isActive: true`).
 
-**Regra de negócio:** cada campanha pode ter **no máximo um encontro ativo**. Enviar `isActive: true` para um encontro enquanto outro da mesma campanha já está ativo retorna **409** `ACTIVE_ENCOUNTER_CONFLICT`. Para trocar de combate, o cliente primeiro encerra o atual (`isActive: false`).
+**Regra de negócio:** cada campanha pode ter **no máximo um encontro ativo**. Enviar `isActive: true` para um encontro enquanto outro da mesma campanha já está ativo retorna **409** `ACTIVE_ENCOUNTER_CONFLICT`. Para trocar de combate, o cliente primeiro encerra o atual (`isActive: false`). Reenviar `isActive: true` para o próprio encontro que já está ativo não é conflito. A `message` do 409 é "Já existe um encontro ativo nesta campanha.".
 
 **Objeto Combatente** (usado nas respostas do encontro e no `PUT /encounters/:id`):
 
@@ -153,10 +153,10 @@ As regras abaixo são implementadas com Zod no backend (ADR-006). O frontend pod
 | Encontro | `monsters` | Lista com pelo menos 1 item no `POST /campaigns/:id/encounters` (lista vazia: "Campo obrigatório."). Cada item exige `monsterId` (UUID; fora do formato: "ID do monstro inválido.") e `quantity`. O mesmo `monsterId` pode aparecer em mais de um item. |
 | Encontro | `quantity` | Inteiro de 1 a 20. |
 | Encontro | `round` | Inteiro maior ou igual a 1. |
-| Encontro | `turnIndex` | Inteiro maior ou igual a 0 e menor que o número de combatentes. |
+| Encontro | `turnIndex` | Inteiro maior ou igual a 0 e menor que o número de combatentes (0 quando a lista está vazia). |
 | Encontro | `isActive` | Booleano. |
-| Combatente | `type` | `"monster"` ou `"pc"`. |
-| Combatente | `id` | Obrigatório para `type: "monster"` e deve ser de uma instância já existente no encontro (monstros só são criados pelos `POST`). Opcional para `type: "pc"`: PJ sem `id` é criado pelo servidor. |
+| Combatente | `type` | `"monster"` ou `"pc"` (senão: 'Deve ser "monster" ou "pc".'). |
+| Combatente | `id` | Obrigatório para `type: "monster"`; opcional para `type: "pc"` (PJ sem `id` é criado pelo servidor, que gera o UUID). Quando enviado, deve ser de um combatente já existente neste encontro e do mesmo `type`, e não pode se repetir na lista; senão: "Combatente não encontrado neste encontro.". Assim, monstros só são criados pelos `POST`. |
 | Combatente | `name` | Texto obrigatório, 1 a 100 caracteres. |
 | Combatente | `initiative` | Inteiro ou `null` (ainda não rolada/informada). |
 | Combatente | `initiativeBonus`, `ac` | Inteiros, mesmas faixas do monstro. Obrigatórios para `type: "monster"`; opcionais (`null`) para `type: "pc"`. |

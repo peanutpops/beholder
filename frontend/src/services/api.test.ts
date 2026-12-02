@@ -4,10 +4,14 @@ import {
   campaignFixture,
   goblinFixture,
   goblinInputFixture,
+  savedEncounterFixture,
 } from '../test-fixtures/campaign.fixture';
 import {
+  addEncounterMonsters,
   ApiError,
+  createEncounter,
   createMonster,
+  deleteEncounter,
   deleteMonster,
   fetchCampaign,
   updateEncounter,
@@ -99,6 +103,52 @@ describe('updateEncounter', () => {
     const updating = updateEncounter(encounterId, encounterInput);
     await expect(updating).rejects.toBeInstanceOf(ApiError);
     await expect(updating).rejects.toThrow('Já existe um encontro ativo nesta campanha.');
+  });
+});
+
+describe('encontros: criar, adicionar monstros e excluir', () => {
+  const monsters = [{ monsterId: goblinFixture.id, quantity: 3 }];
+
+  it('cria o encontro com POST /campaigns/:id/encounters', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, savedEncounterFixture));
+
+    await expect(
+      createEncounter(campaignFixture.id, { name: 'Emboscada', monsters }),
+    ).resolves.toEqual(savedEncounterFixture);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(new RegExp(`/api/v1/campaigns/${campaignFixture.id}/encounters$`));
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({ name: 'Emboscada', monsters });
+  });
+
+  it('adiciona monstros com POST /encounters/:id/monsters', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, savedEncounterFixture));
+
+    await addEncounterMonsters(savedEncounterFixture.id, monsters);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(new RegExp(`/api/v1/encounters/${savedEncounterFixture.id}/monsters$`));
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({ monsters });
+  });
+
+  it('exclui com DELETE /encounters/:id e devolve undefined no 204', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await expect(deleteEncounter(savedEncounterFixture.id)).resolves.toBeUndefined();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(new RegExp(`/api/v1/encounters/${savedEncounterFixture.id}$`));
+    expect(init?.method).toBe('DELETE');
+  });
+
+  it('transforma o 404 de um encontro inexistente em ApiError com a message', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(404, { error: { code: 'NOT_FOUND', message: 'Encontro não encontrado.' } }),
+    );
+
+    await expect(deleteEncounter(savedEncounterFixture.id)).rejects.toThrow(
+      'Encontro não encontrado.',
+    );
   });
 });
 

@@ -25,6 +25,12 @@ export const goblinFixture: Monster = {
   ...goblinStats,
 };
 
+export const wolfFixture: Monster = {
+  ...goblinFixture,
+  id: '8c1f2e3d-4b5a-4c6d-9e8f-7a6b5c4d3e21',
+  name: 'Lobo',
+};
+
 export const campaignFixture: Campaign = {
   id: '0b6f4d1e-7c2a-4f3b-9a1d-2e5c8f7a6b40',
   name: 'Mina Perdida',
@@ -79,4 +85,14 @@ export const activeEncounterFixture: Encounter = {
   turnIndex: 0,
   isActive: true,
   combatants: [...goblinCombatantFixtures, pcCombatantFixture],
+};
+
+// Encontro salvo e ainda não carregado: só os Goblins, sem PJ e fora do combate.
+export const savedEncounterFixture: Encounter = {
+  id: '6d8f0a2c-4e6a-4b8d-9f1b-3c5e7a9b1d25',
+  name: 'Emboscada',
+  round: 1,
+  turnIndex: 0,
+  isActive: false,
+  combatants: goblinCombatantFixtures,
 };

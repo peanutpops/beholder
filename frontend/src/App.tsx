@@ -12,14 +12,19 @@ type TabId = 'campaign' | 'bestiary' | 'encounters' | 'combat';
 // A página de status não é aba do menu: só o link do rodapé leva a ela.
 type ViewId = TabId | 'health';
 
-const TABS: { id: TabId; label: string; page: ComponentType }[] = [
+// Só a página de Encontros usa `onOpenCombat`; as outras ignoram as props.
+interface PageProps {
+  onOpenCombat: () => void;
+}
+
+const TABS: { id: TabId; label: string; page: ComponentType<PageProps> }[] = [
   { id: 'campaign', label: 'Campanha', page: CampaignPage },
   { id: 'bestiary', label: 'Bestiário', page: BestiaryPage },
   { id: 'encounters', label: 'Encontros', page: EncountersPage },
   { id: 'combat', label: 'Combate', page: CombatPage },
 ];
 
-function CampaignView({ tabId }: { tabId: TabId }) {
+function CampaignView({ tabId, onOpenCombat }: { tabId: TabId; onOpenCombat: () => void }) {
   const { campaign, isLoading, errorMessage, reloadCampaign } = useCampaignStore();
   if (isLoading) {
     return (
@@ -36,7 +41,7 @@ function CampaignView({ tabId }: { tabId: TabId }) {
     return <StatusMessage kind="empty" message="Nenhuma campanha cadastrada." />;
   }
   const Page = TABS.find((tab) => tab.id === tabId)!.page;
-  return <Page />;
+  return <Page onOpenCombat={onOpenCombat} />;
 }
 
 export default function App() {
@@ -72,7 +77,11 @@ export default function App() {
       </nav>
 
       <main className="flex-1 p-6">
-        {viewId === 'health' ? <Health /> : <CampaignView tabId={viewId} />}
+        {viewId === 'health' ? (
+          <Health />
+        ) : (
+          <CampaignView tabId={viewId} onOpenCombat={() => setViewId('combat')} />
+        )}
       </main>
 
       <footer className="border-t border-beholder-purple/50 px-6 py-3 text-sm text-violet-300">

@@ -1,10 +1,20 @@
 import { create } from 'zustand';
-import type { Campaign, MonsterInput } from '../domain/campaign';
+import type {
+  Campaign,
+  Encounter,
+  EncounterMonsterInput,
+  MonsterInput,
+  NewEncounterInput,
+} from '../domain/campaign';
 import {
+  addEncounterMonsters,
+  createEncounter,
   createMonster,
+  deleteEncounter,
   deleteMonster,
   fetchCampaign,
   fetchCampaigns,
+  updateEncounter,
   updateMonster,
 } from '../services/api';
 
@@ -16,6 +26,45 @@ interface CampaignState {
   reloadCampaign: () => Promise<void>;
   saveMonster: (monsterInput: MonsterInput, monsterId?: string) => Promise<void>;
   removeMonster: (monsterId: string) => Promise<void>;
+  saveEncounter: (newEncounterInput: NewEncounterInput) => Promise<void>;
+  addMonsters: (encounterId: string, monsters: EncounterMonsterInput[]) => Promise<void>;
+  loadEncounter: (encounter: Encounter) => Promise<void>;
+  removeEncounter: (encounterId: string) => Promise<void>;
+}
+
+type EncounterActions = Pick<
+  CampaignState,
+  'saveEncounter' | 'addMonsters' | 'loadEncounter' | 'removeEncounter'
+>;
+
+// Não capturam o erro, pelo mesmo motivo de saveMonster: a tela mostra a mensagem do contrato
+// (400, 404, 409). Todas recarregam a campanha porque as instâncias e a numeração nascem no
+// servidor (ADR-003).
+function createEncounterActions(get: () => CampaignState): EncounterActions {
+  return {
+    saveEncounter: async (newEncounterInput) => {
+      await createEncounter(get().campaign!.id, newEncounterInput);
+      await get().reloadCampaign();
+    },
+    addMonsters: async (encounterId, monsters) => {
+      await addEncounterMonsters(encounterId, monsters);
+      await get().reloadCampaign();
+    },
+    // Carregar = PUT com isActive: true. O corpo leva a lista completa de `combatants`, senão o
+    // servidor removeria quem ficou de fora. Se já é o ativo, não há nada a gravar.
+    loadEncounter: async (encounter) => {
+      if (encounter.isActive) {
+        return;
+      }
+      const { id, ...encounterInput } = encounter;
+      await updateEncounter(id, { ...encounterInput, isActive: true });
+      await get().reloadCampaign();
+    },
+    removeEncounter: async (encounterId) => {
+      await deleteEncounter(encounterId);
+      await get().reloadCampaign();
+    },
+  };
 }
 
 export const useCampaignStore = create<CampaignState>()((set, get) => ({
@@ -65,4 +114,6 @@ export const useCampaignStore = create<CampaignState>()((set, get) => ({
     await deleteMonster(monsterId);
     await get().reloadCampaign();
   },
+
+  ...createEncounterActions(get),
 }));

@@ -43,8 +43,9 @@ export interface MonsterInput {
 }
 
 // Estatísticas anuláveis porque PJs (`type = 'pc'`) só exigem nome e iniciativa (HU04).
+// `id` fica ausente só no PJ recém-adicionado, até a resposta do PUT /encounters/:id trazer o id.
 export interface Combatant {
-  id: string;
+  id?: string;
   type: 'monster' | 'pc';
   templateId: string | null;
   name: string;
@@ -67,6 +68,9 @@ export interface Encounter {
   isActive: boolean;
   combatants: Combatant[];
 }
+
+// Corpo do PUT /encounters/:id: o estado completo do combate (ADR-004).
+export type EncounterInput = Omit<Encounter, 'id'>;
 
 export interface Campaign {
   id: string;

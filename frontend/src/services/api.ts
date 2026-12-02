@@ -1,4 +1,11 @@
-import type { Campaign, CampaignSummary, Monster, MonsterInput } from '../domain/campaign';
+import type {
+  Campaign,
+  CampaignSummary,
+  Encounter,
+  EncounterInput,
+  Monster,
+  MonsterInput,
+} from '../domain/campaign';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -71,6 +78,17 @@ export function updateMonster(monsterId: string, monsterInput: MonsterInput): Pr
 
 export function deleteMonster(monsterId: string): Promise<void> {
   return request(`/monsters/${monsterId}`, { method: 'DELETE' });
+}
+
+// A lista `combatants` é completa: quem não estiver nela é removido do encontro (contrato, seção 5).
+export function updateEncounter(
+  encounterId: string,
+  encounterInput: EncounterInput,
+): Promise<Encounter> {
+  return request(`/encounters/${encounterId}`, {
+    method: 'PUT',
+    body: JSON.stringify(encounterInput),
+  });
 }
 
 export type HealthStatus = 'ok' | 'db-down';

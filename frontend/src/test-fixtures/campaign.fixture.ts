@@ -1,4 +1,4 @@
-import type { Campaign, Monster, MonsterInput } from '../domain/campaign';
+import type { Campaign, Combatant, Encounter, Monster, MonsterInput } from '../domain/campaign';
 
 // Dados fictícios inspirados no seed da modelagem (seção 5.3).
 const goblinStats = {
@@ -32,4 +32,51 @@ export const campaignFixture: Campaign = {
   notes: [],
   monsters: [goblinFixture],
   encounters: [],
+};
+
+// Instâncias do Goblin como o servidor as cria no snapshot (ADR-003), ainda sem iniciativa.
+const goblinCombatant: Combatant = {
+  id: '3d9a1b7c-2e4f-4a6b-8c0d-1e2f3a4b5c61',
+  type: 'monster',
+  templateId: goblinFixture.id,
+  name: 'Goblin 1',
+  initiative: null,
+  initiativeBonus: goblinStats.initiativeBonus,
+  ac: goblinStats.ac,
+  maxHp: goblinStats.maxHp,
+  currentHp: goblinStats.maxHp,
+  tempHp: 0,
+  speed: goblinStats.speed,
+  conditions: [],
+  actions: goblinStats.actions,
+};
+
+export const goblinCombatantFixtures: Combatant[] = [
+  goblinCombatant,
+  { ...goblinCombatant, id: '7f2c4e6a-8b0d-4c1e-9f3a-5b7d9e1f3a82', name: 'Goblin 2' },
+];
+
+export const pcCombatantFixture: Combatant = {
+  id: '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c63',
+  type: 'pc',
+  templateId: null,
+  name: 'Elara',
+  initiative: 15,
+  initiativeBonus: null,
+  ac: null,
+  maxHp: null,
+  currentHp: null,
+  tempHp: 0,
+  speed: null,
+  conditions: [],
+  actions: [],
+};
+
+export const activeEncounterFixture: Encounter = {
+  id: '1c3e5a7b-9d2f-4b6a-8e0c-2d4f6a8b0c94',
+  name: 'Emboscada na estrada',
+  round: 1,
+  turnIndex: 0,
+  isActive: true,
+  combatants: [...goblinCombatantFixtures, pcCombatantFixture],
 };

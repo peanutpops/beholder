@@ -3,9 +3,9 @@ import Button from './Button';
 type StatusKind = 'loading' | 'error' | 'empty';
 
 const KIND_CLASSES: Record<StatusKind, string> = {
-  loading: 'text-slate-600',
-  error: 'border border-red-300 bg-red-50 text-red-800',
-  empty: 'text-slate-500 italic',
+  loading: 'text-violet-200',
+  error: 'border border-beholder-pink bg-beholder-pink/10 text-violet-50',
+  empty: 'text-violet-300 italic',
 };
 
 interface StatusMessageProps {

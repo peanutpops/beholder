@@ -7,7 +7,7 @@ export default function Button({
   return (
     <button
       type="button"
-      className={`rounded bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50 ${className}`}
+      className={`rounded bg-beholder-pink px-4 py-2 font-semibold text-beholder-night hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beholder-pink disabled:opacity-50 ${className}`}
       {...buttonProps}
     />
   );

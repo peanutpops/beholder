@@ -1,3 +1,4 @@
+import beholderLogo from './assets/beholder-logo.webp';
 import { useEffect, useState, type ComponentType } from 'react';
 import StatusMessage from './components/StatusMessage';
 import BestiaryPage from './pages/BestiaryPage';
@@ -48,23 +49,22 @@ export default function App() {
   }, [loadFirstCampaign]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <header className="flex items-baseline gap-3 bg-slate-900 px-6 py-4 text-white">
-        <h1 className="text-2xl font-bold">Beholder</h1>
-        <span className="text-slate-300">{campaignName ?? 'Nenhuma campanha selecionada'}</span>
+    <div className="flex min-h-screen flex-col bg-beholder-night text-violet-50">
+      <header className="flex items-center gap-4 bg-beholder-purple/20 px-6 py-3">
+        {/* alt vazio: a logo é decorativa, o nome já está no <h1> ao lado. */}
+        <img src={beholderLogo} alt="" className="h-12 w-auto" />
+        <h1 className="text-2xl font-bold tracking-wide">Beholder</h1>
+        <span className="text-beholder-pink">{campaignName ?? 'Nenhuma campanha selecionada'}</span>
       </header>
 
-      <nav
-        aria-label="Menu principal"
-        className="flex gap-1 border-b border-slate-300 bg-white px-6"
-      >
+      <nav aria-label="Menu principal" className="flex gap-1 border-b border-beholder-purple px-6">
         {TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
             aria-current={viewId === tab.id ? 'page' : undefined}
             onClick={() => setViewId(tab.id)}
-            className="border-b-2 border-transparent px-4 py-3 font-medium text-slate-600 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600 aria-[current=page]:border-indigo-600 aria-[current=page]:text-indigo-700"
+            className="border-b-2 border-transparent px-4 py-3 font-medium text-violet-300 hover:text-white focus-visible:outline-2 focus-visible:outline-beholder-pink aria-[current=page]:border-beholder-pink aria-[current=page]:text-beholder-pink"
           >
             {tab.label}
           </button>
@@ -75,11 +75,11 @@ export default function App() {
         {viewId === 'health' ? <Health /> : <CampaignView tabId={viewId} />}
       </main>
 
-      <footer className="border-t border-slate-300 px-6 py-3 text-sm text-slate-500">
+      <footer className="border-t border-beholder-purple/50 px-6 py-3 text-sm text-violet-300">
         <button
           type="button"
           onClick={() => setViewId('health')}
-          className="underline hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600"
+          className="underline hover:text-beholder-pink focus-visible:outline-2 focus-visible:outline-beholder-pink"
         >
           Status da API
         </button>

@@ -1,6 +1,12 @@
 import { create } from 'zustand';
-import type { Campaign } from '../domain/campaign';
-import { fetchCampaign, fetchCampaigns } from '../services/api';
+import type { Campaign, MonsterInput } from '../domain/campaign';
+import {
+  createMonster,
+  deleteMonster,
+  fetchCampaign,
+  fetchCampaigns,
+  updateMonster,
+} from '../services/api';
 
 interface CampaignState {
   campaign: Campaign | null;
@@ -8,6 +14,8 @@ interface CampaignState {
   errorMessage: string | null;
   loadFirstCampaign: () => Promise<void>;
   reloadCampaign: () => Promise<void>;
+  saveMonster: (monsterInput: MonsterInput, monsterId?: string) => Promise<void>;
+  removeMonster: (monsterId: string) => Promise<void>;
 }
 
 export const useCampaignStore = create<CampaignState>()((set, get) => ({
@@ -39,5 +47,22 @@ export const useCampaignStore = create<CampaignState>()((set, get) => ({
     } catch (error) {
       set({ errorMessage: (error as Error).message });
     }
+  },
+
+  // Com monsterId edita o molde; sem, cria na campanha atual. Não captura o erro (diferente das
+  // ações acima) porque o formulário precisa dos `details` para marcar cada campo.
+  saveMonster: async (monsterInput, monsterId) => {
+    if (monsterId) {
+      await updateMonster(monsterId, monsterInput);
+    } else {
+      await createMonster(get().campaign!.id, monsterInput);
+    }
+    await get().reloadCampaign();
+  },
+
+  // Não captura o erro, pelo mesmo motivo de saveMonster: a tela mostra a mensagem.
+  removeMonster: async (monsterId) => {
+    await deleteMonster(monsterId);
+    await get().reloadCampaign();
   },
 }));

@@ -1,6 +1,6 @@
 import { prisma } from './prisma-client.js';
 
-export interface UpdateSessionNoteInput {
+export interface SessionNoteInput {
   title: string;
   content: string;
 }
@@ -12,9 +12,29 @@ export interface SessionNote {
   createdAt: Date;
 }
 
+// `createdAt` vem do `@default(now())` do banco: a HU01 pede a nota "salva com a data atual" do servidor.
+export async function insertSessionNote(
+  campaignId: string,
+  noteInput: SessionNoteInput,
+): Promise<SessionNote> {
+  return prisma.sessionNote.create({
+    data: {
+      campaignId,
+      title: noteInput.title,
+      content: noteInput.content,
+    },
+    select: {
+      id: true,
+      title: true,
+      content: true,
+      createdAt: true,
+    },
+  });
+}
+
 export async function updateSessionNoteById(
   id: string,
-  noteInput: UpdateSessionNoteInput,
+  noteInput: SessionNoteInput,
 ): Promise<SessionNote | null> {
   const existingNote = await prisma.sessionNote.findUnique({
     where: { id },

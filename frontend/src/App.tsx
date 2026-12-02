@@ -19,7 +19,7 @@ const TABS: { id: TabId; label: string; page: ComponentType }[] = [
 ];
 
 function CampaignView({ tabId }: { tabId: TabId }) {
-  const { campaign, isLoading, errorMessage } = useCampaignStore();
+  const { campaign, isLoading, errorMessage, reloadCampaign } = useCampaignStore();
   if (isLoading) {
     return (
       <StatusMessage
@@ -29,7 +29,7 @@ function CampaignView({ tabId }: { tabId: TabId }) {
     );
   }
   if (errorMessage) {
-    return <StatusMessage kind="error" message={errorMessage} />;
+    return <StatusMessage kind="error" message={errorMessage} onRetry={reloadCampaign} />;
   }
   if (!campaign) {
     return <StatusMessage kind="empty" message="Nenhuma campanha cadastrada." />;

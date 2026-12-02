@@ -1,3 +1,5 @@
+import Button from './Button';
+
 type StatusKind = 'loading' | 'error' | 'empty';
 
 const KIND_CLASSES: Record<StatusKind, string> = {
@@ -9,13 +11,19 @@ const KIND_CLASSES: Record<StatusKind, string> = {
 interface StatusMessageProps {
   kind: StatusKind;
   message: string;
+  // Com onRetry, mostra "Tentar novamente": o Render pode falhar enquanto acorda da hibernação.
+  onRetry?: () => void;
 }
 
-export default function StatusMessage({ kind, message }: StatusMessageProps) {
+export default function StatusMessage({ kind, message, onRetry }: StatusMessageProps) {
   // role="alert" anuncia o erro no leitor de tela; "status" anuncia sem interromper.
   return (
-    <p role={kind === 'error' ? 'alert' : 'status'} className={`rounded p-4 ${KIND_CLASSES[kind]}`}>
-      {message}
-    </p>
+    <div
+      role={kind === 'error' ? 'alert' : 'status'}
+      className={`flex flex-col items-start gap-3 rounded p-4 ${KIND_CLASSES[kind]}`}
+    >
+      <p>{message}</p>
+      {onRetry && <Button onClick={onRetry}>Tentar novamente</Button>}
+    </div>
   );
 }

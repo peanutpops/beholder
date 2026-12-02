@@ -25,7 +25,7 @@ Com base nos requisitos, nas histórias de usuário do escopo do protótipo (**H
     }
   }
   ```
-  Mensagens usadas em `details`: "Campo obrigatório." (ausente, vazio ou só espaços), "Deve ser um texto." (tipo errado), "Deve ser um número inteiro." (tipo errado ou número com casas decimais), "Deve ser uma lista.", "Deve ser um objeto.", "Deve ter no máximo N caracteres." (acima do limite), "Deve ser no mínimo N." e "Deve ser no máximo N." (fora da faixa numérica), "Deve ter no máximo N itens." (lista acima do limite) e "Deve seguir o padrão XdY+Z (ex.: 1d6+2)." (fórmula de dano).
+  Mensagens usadas em `details`: "Campo obrigatório." (ausente, vazio ou só espaços), "Deve ser um texto." (tipo errado), "Deve ser um número inteiro." (tipo errado ou número com casas decimais), "Deve ser uma lista.", "Deve ser um objeto.", "Deve ter no máximo N caracteres." (acima do limite), "Deve ser no mínimo N." e "Deve ser no máximo N." (fora da faixa numérica) e "Deve seguir o padrão XdY+Z (ex.: 1d6+2)." (fórmula de dano).
 * **`field` em listas:** um erro dentro de uma lista traz o caminho completo, com o índice começando em 0 (ex.: `actions.1.name` é o `name` da segunda ação).
 * **`:id` da rota:** fora do formato UUID, o `details` traz `{ "field": "id", "message": ... }` com a mensagem do recurso: "ID da campanha inválido.", "ID da nota inválido.", "ID do monstro inválido." ou "ID do encontro inválido.". O `:id` é validado antes do corpo: se os dois estiverem inválidos, a resposta só aponta o `:id`.
 
@@ -120,7 +120,7 @@ Para manter a API extremamente simples e atender ao **ADR-003 (Snapshot)** e **A
 * **Ordem:** a ordem da lista `combatants` é a ordem de iniciativa exibida no rastreador. O servidor grava essa ordem (coluna `position`), e `turnIndex` aponta para uma posição dessa lista.
 * **`templateId`:** preenchido pelo servidor no snapshot (referência ao molde, ADR-003) e `null` para PJs ou quando o molde foi excluído. É somente leitura: no `PUT` o valor enviado é ignorado.
 * **PJs (`type: "pc"`):** a HU04 só exige `name` e `initiative`. `initiativeBonus`, `ac`, `maxHp`, `currentHp` e `speed` são opcionais (`null`) para PJs.
-* **Numeração:** o servidor numera as instâncias pelo **nome** do molde, na ordem da lista `monsters`: `[Goblin ×2, Lobo ×1, Goblin ×1]` gera `Goblin 1`, `Goblin 2`, `Lobo 1` e `Goblin 3`, e dois moldes com o mesmo nome seguem a mesma sequência. Se `"<nome> N"` passar de 100 caracteres, o fim do nome é cortado para o número caber.
+* **Numeração:** o servidor numera as instâncias pelo **nome** do molde, na ordem da lista `monsters`: `[Goblin ×2, Lobo ×1, Goblin ×1]` gera `Goblin 1`, `Goblin 2`, `Lobo 1` e `Goblin 3`, e dois moldes com o mesmo nome seguem a mesma sequência.
 * **Lista completa:** o `PUT` trata `combatants` como a lista completa do encontro. Um combatente existente que não aparece na lista é removido do encontro.
 
 | Método | Rota | Descrição | Payload (Request) | Resposta de sucesso | Erros |
@@ -150,7 +150,7 @@ As regras abaixo são implementadas com Zod no backend (ADR-006). O frontend pod
 | Monstro | `initiativeBonus` | Inteiro obrigatório, de -10 a 20. |
 | Monstro | `actions` | Lista obrigatória (pode ser vazia). Cada ação exige `name` (1 a 100 caracteres, com espaços das pontas removidos). Os demais campos são opcionais e, sem valor, devem ser omitidos (`null` é recusado): `attackBonus` é inteiro de -10 a 30; `damageFormula` segue o padrão `XdY`, `XdY+Z` ou `XdY-Z`, com X e Y ≥ 1, `d` minúsculo e sem espaços internos (ex.: `1d6`, `1d6+2`, `1d4-1`; regex `^[1-9]\d*d[1-9]\d*([+-]\d+)?$`, aplicada depois de remover os espaços das pontas, então `""` é recusado); `description` é texto de até 1.000 caracteres (pode ser vazio). |
 | Encontro | `name` | Texto obrigatório, 1 a 100 caracteres. Espaços no início e no fim são removidos antes da validação, então um texto só com espaços é recusado. |
-| Encontro | `monsters` | Lista de 1 a 20 itens no `POST /campaigns/:id/encounters` (lista vazia: "Campo obrigatório."; acima de 20: "Deve ter no máximo 20 itens."). Com `quantity` até 20, um encontro nasce com no máximo 400 instâncias. Cada item exige `monsterId` (UUID; fora do formato: "ID do monstro inválido.") e `quantity`. O mesmo `monsterId` pode aparecer em mais de um item. |
+| Encontro | `monsters` | Lista com pelo menos 1 item no `POST /campaigns/:id/encounters` (lista vazia: "Campo obrigatório."). Cada item exige `monsterId` (UUID; fora do formato: "ID do monstro inválido.") e `quantity`. O mesmo `monsterId` pode aparecer em mais de um item. |
 | Encontro | `quantity` | Inteiro de 1 a 20. |
 | Encontro | `round` | Inteiro maior ou igual a 1. |
 | Encontro | `turnIndex` | Inteiro maior ou igual a 0 e menor que o número de combatentes. |

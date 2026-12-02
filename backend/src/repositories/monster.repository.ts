@@ -89,3 +89,18 @@ export async function updateMonsterById(
     },
   });
 }
+
+export async function findMonsterById(id: string): Promise<{ id: string } | null> {
+  return prisma.monster.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+}
+
+export async function deleteMonsterById(id: string): Promise<void> {
+  // ADR-003: o relacionamento `combatants.template_id` usa ON DELETE SET NULL no banco,
+  // preservando os snapshots de combate já criados em encontros.
+  await prisma.monster.delete({
+    where: { id },
+  });
+}

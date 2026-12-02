@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { campaignIdParamSchema } from '../schemas/campaign-id-param.schema.js';
 import { monsterIdParamSchema } from '../schemas/monster-id-param.schema.js';
-import { createMonster, updateMonster } from '../services/monster.service.js';
+import { createMonster, deleteMonster, updateMonster } from '../services/monster.service.js';
 import { upsertMonsterSchema } from './monster.schema.js';
 
 // O Express 5 encaminha a rejeição de handlers async para o middleware de erros,
@@ -24,4 +24,12 @@ export async function handleUpdateMonster(req: Request, res: Response): Promise<
   const updatedMonster = await updateMonster(id, monsterInput);
 
   res.status(200).json(updatedMonster);
+}
+
+export async function handleDeleteMonster(req: Request, res: Response): Promise<void> {
+  const { id } = monsterIdParamSchema.parse(req.params);
+
+  await deleteMonster(id);
+
+  res.status(204).send();
 }
